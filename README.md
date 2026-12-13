@@ -296,15 +296,29 @@ curl -u ":你的密碼" -X POST http://127.0.0.1:8080/api/settings \
 
 ## 🚀 快速啟動
 
-```bash
-# 直接執行（Python 3.11+）
-python server.py
+### Windows：免安裝（不需要 Python）
 
-# 或 Docker
-docker compose up -d
+1. 到 [Releases](https://github.com/mtk1x1x1-tech/security-panel-lite/releases) 下載 `SecurityPanelLite-1.0.0-win64.zip`
+2. 解壓到任意資料夾（例：`D:\SOC`，不要放 `C:\Program Files`）
+3. 雙擊 `Start.bat` → 瀏覽器自動開啟 `http://127.0.0.1:8080`
+4. 關掉黑色視窗即停止；第一次啟動時防火牆詢問請按「允許」
+
+壓縮檔內已附 Python 3.12 執行檔，不需要安裝任何東西。詳細說明見壓縮檔內的 `使用說明.txt`。
+
+### 用 Python 執行（3.11+，零第三方套件）
+
+```bash
+python server.py            # 預設端口 8088
+python server.py --port 8080
 ```
 
-預設端口：`8088`（環境變數 `PORT` 可覆蓋）
+### Docker
+
+```bash
+docker compose up -d        # http://localhost:8088
+```
+
+預設端口：`8088`（`Start.bat` 用 8080；環境變數 `PORT` 或 `--port` 可覆蓋）
 
 瀏覽器打開：`http://localhost:8088`
 

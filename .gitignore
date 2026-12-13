@@ -12,6 +12,11 @@ monitored_sites.ini
 server.log
 server.log.*
 
+# 打包產物
+dist/
+build/
+*.spec
+
 # 編輯器／系統
 .vscode/
 .idea/

@@ -1,55 +1,24 @@
-# Security Panel Lite - Dockerfile
-# 多階段建構：建構階段 + 執行階段
-
-# ── 建構階段 ───────────────────────────────────────────────────
-FROM python:3.12-slim AS builder
-
-WORKDIR /build
-
-# 安裝建構依賴
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc \
-    libssl-dev \
-    libffi-dev \
-    && rm -rf /var/lib/apt/lists/*
-
-# 建立虛擬環境
-RUN python -m venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
-
-# 複製需求並安裝
-COPY pyproject.toml .
-RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir .
-
-# ── 執行階段 ────────────────────────────────────────────────────
-FROM python:3.12-slim AS runtime
-
-# 建立非 root 使用者
-RUN groupadd -r appgroup && useradd -r -g appgroup -d /app -s /bin/bash appuser
+# Security Panel Lite — Dockerfile
+# 本專案只用 Python 標準庫，不需要 pip 安裝任何套件
+FROM python:3.12-slim
 
 WORKDIR /app
 
-# 從 builder 複製虛擬環境
-COPY --from=builder /opt/venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
+# 程式與範本、靜態檔（.dockerignore 會排除 data／config 等執行期資料）
+COPY . .
 
-# 複製應用程式碼
-COPY --chown=appuser:appgroup . .
+ENV PORT=8088 \
+    FETCH_INTERVAL=3600 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONUTF8=1
 
-# 建立必要目錄
-RUN mkdir -p data/history data/weekly data/monthly data/partial data/status_history backups config \
-    && chown -R appuser:appgroup /app
+# 執行期資料目錄（掛載 volume 後可持久保存）
+RUN mkdir -p data/history data/weekly data/monthly data/partial data/status_history config backups
 
-# 切換到非 root 使用者
-USER appuser
-
-# 暴露端口
 EXPOSE 8088
 
-# 健康檢查
-HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost:8088/health || exit 1
+# 讀取頁面免登入，健康檢查走 /health
+HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
+    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8088/health', timeout=5).status == 200 else 1)"
 
-# 啟動指令
 CMD ["python", "server.py"]

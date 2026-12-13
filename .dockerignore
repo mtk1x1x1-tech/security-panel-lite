@@ -1,0 +1,12 @@
+.git
+.gitignore
+.gitattributes
+data
+config
+backups
+dist
+__pycache__
+*.pyc
+server.log
+server.log.*
+docs/screenshots
