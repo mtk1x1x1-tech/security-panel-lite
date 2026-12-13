@@ -1,0 +1,54 @@
+# Security Panel Lite - LLM 設定範例
+# 複製為 llm_config.ini 並填入實際值
+# 用於 AI 深度分析、情資摘要生成等功能
+
+[llm]
+# 提供商：openai / azure / ollama / custom
+provider = openai
+
+# 模型名稱
+model = gpt-4o-mini
+
+# API 金鑰（從環境變數讀取更安全）
+# api_key = sk-xxxxxxxxxxxx
+
+# API 基礎 URL（OpenAI 相容端點）
+# base_url = https://api.openai.com/v1
+
+# 請求逾時（秒）
+timeout = 30
+
+# 最大 token 數
+max_tokens = 2000
+
+# 溫度參數
+temperature = 0.3
+
+# 系統提示詞
+system_prompt = 你是資安分析師，請用繁體中文提供專業、簡潔的分析。
+
+# Azure OpenAI 專用設定（provider = azure 時使用）
+# api_version = 2024-02-15-preview
+# deployment_name = gpt-4o-mini
+
+# Ollama 專用設定（provider = ollama 時使用）
+# base_url = http://localhost:11434/v1
+# api_key = ollama
+
+# 自訂端點（provider = custom 時使用）
+# base_url = https://your-custom-endpoint/v1
+# api_key = your-key
+
+# ── 提示詞模板 ──
+[prompts]
+# 情資摘要生成
+daily_summary = 基於以下情資項目，生成一份繁體中文的每日資安摘要，包含：關鍵威脅、受影響產業、建議防禦措施。每項目限 50 字內。
+
+# 週報生成
+weekly_report = 基於本週情資趨勢數據，生成繁體中文週報，包含：趨勢分析、Top CVE、關鍵字、防禦建議。
+
+# 事件分析
+incident_analysis = 分析以下安全事件，提供：風險等級、可能影響、建議處置步驟、相關 CVE/IOC。
+
+# 威脅情報豐富化
+threat_enrichment = 針對給定的 CVE/IOC，提供：攻擊向量、利用難度、修補優先級、緩解措施。

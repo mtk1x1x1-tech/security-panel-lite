@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  security-panel-lite:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: security-panel-lite
+    ports:
+      - "8088:8088"
+    environment:
+      - PORT=8088
+      - FETCH_INTERVAL=3600
+      # - AUTH_PBKDF2_ITERATIONS=600000
+    volumes:
+      - ./data:/app/data
+      - ./backups:/app/backups
+      - ./monitored_sites.ini:/app/monitored_sites.ini:ro
+      - ./llm_config.ini:/app/llm_config.ini:ro
+      - ./feeds.json:/app/feeds.json:ro
+      - ./server.log:/app/server.log
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8088/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # 可選：Nginx 反向代理（啟用 HTTPS 時使用）
+  # nginx:
+  #   image: nginx:alpine
+  #   container_name: security-panel-nginx
+  #   ports:
+  #     - "80:80"
+  #     - "443:443"
+  #   volumes:
+  #     - ./nginx.conf:/etc/nginx/nginx.conf:ro
+  #     - ./certs:/etc/nginx/certs:ro
+  #   depends_on:
+  #     - security-panel-lite
+  #   restart: unless-stopped
+
+networks:
+  default:
+    name: security-panel-network

@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>事件管理 - Security Panel Lite</title>
+    <link rel="stylesheet" href="/static/design-tokens.css">
+    <link rel="stylesheet" href="/static/ui-components.css">
+    <style>
+        .controls { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+        .selector { padding: 8px 34px 8px 12px; border: 1px solid var(--border); border-radius: 8px; background-color: var(--bg-card); color: var(--text); font-size: 13px; cursor: pointer; }
+        .btn { padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; transition: all 0.15s; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+        .btn-ghost:hover { background: var(--bg-hover); }
+        .btn-danger { background: var(--critical); color: white; }
+        .btn-sm { padding: 4px 10px; font-size: 12px; border-radius: 6px; }
+        .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 20px; }
+        .stat-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+        .stat-value { font-size: 26px; font-weight: 700; color: var(--text); }
+        .stat-label { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+        .table-wrap { overflow-x: auto; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { font-weight: 600; color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; background: var(--bg-elevated); white-space: nowrap; }
+        tr:hover td { background: var(--bg-hover); }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+        .feed-source { white-space: nowrap; }
+        .badge-critical { background: rgba(239, 68, 68, 0.15); color: var(--critical); }
+        .badge-high { background: rgba(249, 115, 22, 0.15); color: var(--high); }
+        .badge-medium { background: rgba(234, 179, 8, 0.15); color: var(--medium); }
+        .badge-low { background: rgba(34, 197, 94, 0.15); color: var(--low); }
+        .badge-new { background: rgba(59, 130, 246, 0.15); color: var(--info); }
+        .badge-acknowledged { background: rgba(168, 85, 247, 0.15); color: #a855f7; }
+        .badge-investigating { background: rgba(234, 179, 8, 0.15); color: var(--medium); }
+        .badge-resolved { background: rgba(34, 197, 94, 0.15); color: var(--low); }
+        .badge-closed { background: rgba(107, 114, 128, 0.15); color: #6b7280; }
+        .empty-state { text-align: center; padding: 48px; color: var(--text-muted); }
+        .loading-container { display: flex; align-items: center; justify-content: center; padding: 48px; }
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; align-items: flex-start; justify-content: center; padding-top: 5vh; z-index: 1000; overflow-y: auto; }
+        .modal-overlay.open { display: flex; }
+        .modal { background: var(--bg-card); border-radius: 16px; width: 90%; max-width: 640px; padding: 24px; box-shadow: var(--shadow-lg); margin-bottom: 5vh; }
+        .modal-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; gap: 12px; }
+        .modal-title { font-size: 18px; font-weight: 600; color: var(--text); }
+        .modal-close { background: none; border: none; font-size: 24px; cursor: pointer; color: var(--text-muted); line-height: 1; }
+        .form-group { margin-bottom: 16px; }
+        .form-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
+        .form-input, .form-select, .form-textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 13px; font-family: inherit; }
+        .form-textarea { min-height: 80px; resize: vertical; }
+        .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+        .detail-section { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+        .detail-label { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px; }
+        .detail-value { font-size: 13px; color: var(--text); margin-bottom: 12px; word-break: break-word; }
+        .timeline { position: relative; padding-left: 24px; }
+        .timeline::before { content: ''; position: absolute; left: 7px; top: 4px; bottom: 4px; width: 2px; background: var(--border); }
+        .timeline-item { position: relative; margin-bottom: 16px; }
+        .timeline-item::before { content: ''; position: absolute; left: -24px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); border: 2px solid var(--bg-card); }
+        .timeline-time { font-size: 11px; color: var(--text-muted); }
+        .timeline-detail { font-size: 13px; color: var(--text); margin-top: 2px; }
+        .note-item { background: var(--bg-elevated); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+        .note-time { font-size: 11px; color: var(--text-muted); }
+        .note-content { font-size: 13px; color: var(--text); margin-top: 4px; white-space: pre-wrap; }
+    </style>
+<script src="/static/admin-auth.js"></script>
+  <script src="/static/header.js"></script>
+</head>
+<body>
+    <div class="app">
+        <header class="header">
+            <div class="header-inner">
+                <a href="/" class="header-home" data-short="SOC">
+                    <div class="logo-dot"></div>
+                    <span class="header-title">SOC 中心</span>
+                </a>
+                <nav class="header-nav">
+                    <a href="/" class="nav-link">首頁</a>
+                    <a href="/daily" class="nav-link">情資監控</a>
+                    <a href="/service" class="nav-link">服務監控</a>
+                    <a href="/assets" class="nav-link">資產檢測</a>
+                    <a href="/trend" class="nav-link">趨勢分析</a>
+                    <a href="/twse" class="nav-link">證券重訊</a>
+                    <a href="/incidents" class="nav-link active" aria-current="page">事件管理</a>
+                    <a href="/admin" class="nav-link">⚙️ 後台</a>
+                </nav>
+                <div class="header-right">
+                    <button class="btn btn-primary" onclick="openCreateModal()">新增事件</button>
+                    <button class="btn btn-ghost" onclick="loadIncidents()">重新整理</button>
+                </div>
+            </div>
+        </header>
+
+        <main class="main">
+            <!-- 統計列 -->
+            <div class="stats-row" id="statsRow">
+                <div class="stat-card"><div class="stat-value" id="statTotal">-</div><div class="stat-label">總計</div></div>
+                <div class="stat-card"><div class="stat-value" id="statNew">-</div><div class="stat-label">新開</div></div>
+                <div class="stat-card"><div class="stat-value" id="statInvestigating">-</div><div class="stat-label">調查中</div></div>
+                <div class="stat-card"><div class="stat-value" id="statResolved">-</div><div class="stat-label">已解決</div></div>
+                <div class="stat-card"><div class="stat-value" id="statClosed">-</div><div class="stat-label">已結案</div></div>
+                <div class="stat-card"><div class="stat-value" id="statOverdue">-</div><div class="stat-label">逾期</div></div>
+            </div>
+
+            <!-- 篩選 -->
+            <div class="controls">
+                <select id="filterStatus" class="selector" aria-label="依狀態篩選" onchange="loadIncidents()">
+                    <option value="">全部狀態</option>
+                    <option value="new">新開</option>
+                    <option value="acknowledged">已確認</option>
+                    <option value="investigating">調查中</option>
+                    <option value="resolved">已解決</option>
+                    <option value="closed">已結案</option>
+                </select>
+                <select id="filterSeverity" class="selector" aria-label="依嚴重度篩選" onchange="loadIncidents()">
+                    <option value="">全部嚴重度</option>
+                    <option value="critical">嚴重</option>
+                    <option value="high">高</option>
+                    <option value="medium">中</option>
+                    <option value="low">低</option>
+                </select>
+                <span id="resultCount" class="text-muted"></span>
+            </div>
+
+            <!-- 事件表格 -->
+            <div class="table-wrap">
+                <table id="incidentTable">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>標題</th>
+                            <th>CVE</th>
+                            <th>嚴重度</th>
+                            <th>狀態</th>
+                            <th>來源</th>
+                            <th>延後至</th>
+                            <th>建立時間</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td colspan="9" class="loading-container"><div class="spinner"></div>載入中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- 新增事件 Modal -->
+    <div class="modal-overlay" id="createModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title">新增事件</h2>
+                <button class="modal-close" onclick="closeCreateModal()">&times;</button>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="newTitle">標題 *</label>
+                <input class="form-input" id="newTitle" placeholder="事件標題">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="newDescription">說明</label>
+                <textarea class="form-textarea" id="newDescription" placeholder="事件詳細說明"></textarea>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="newCve">CVE ID（選填）</label>
+                <input class="form-input" id="newCve" placeholder="CVE-2024-XXXXX">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="newSeverity">嚴重度</label>
+                <select class="form-select" id="newSeverity">
+                    <option value="critical">嚴重</option>
+                    <option value="high">高</option>
+                    <option value="medium" selected>中</option>
+                    <option value="low">低</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="newAssignee">指派給</label>
+                <input class="form-input" id="newAssignee" placeholder="分析師名稱">
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-ghost" onclick="closeCreateModal()">取消</button>
+                <button class="btn btn-primary" onclick="submitCreate()">建立</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 事件詳情 Modal -->
+    <div class="modal-overlay" id="detailModal">
+        <div class="modal" style="max-width: 760px;">
+            <div class="modal-header">
+                <h2 class="modal-title" id="detailTitle">事件詳情</h2>
+                <button class="modal-close" onclick="closeDetailModal()">&times;</button>
+            </div>
+            <div id="detailContent"><div class="loading-container"><div class="spinner"></div>載入中...</div></div>
+        </div>
+    </div>
+
+    <script src="/static/ui.js"></script>
+    <script>
+        let currentDetailId = null;
+
+        async function loadIncidents() {
+            try {
+                const status = document.getElementById('filterStatus').value;
+                const severity = document.getElementById('filterSeverity').value;
+                const params = new URLSearchParams();
+                if (status) params.set('status', status);
+                if (severity) params.set('severity', severity);
+                params.set('limit', '100');
+
+                const [data, stats] = await Promise.all([
+                    api(`/api/incidents?${params}`),
+                    api('/api/incident/stats')
+                ]);
+
+                renderStats(stats);
+                renderTable(data.items || []);
+                document.getElementById('resultCount').textContent = `共 ${data.total || 0} 筆`;
+            } catch (e) {
+                console.error('載入失敗:', e);
+                showError('載入失敗: ' + e.message);
+            }
+        }
+
+        function renderStats(stats) {
+            document.getElementById('statTotal').textContent = stats.total || 0;
+            const byStatus = stats.by_status || {};
+            document.getElementById('statNew').textContent = byStatus.new || 0;
+            document.getElementById('statInvestigating').textContent = (byStatus.acknowledged || 0) + (byStatus.investigating || 0);
+            document.getElementById('statResolved').textContent = byStatus.resolved || 0;
+            document.getElementById('statClosed').textContent = byStatus.closed || 0;
+            document.getElementById('statOverdue').textContent = stats.overdue || 0;
+        }
+
+        // 顯示用中文對照（資料仍存英文代碼，不動 API 契約）
+        var SEVERITY_ZH = { critical: '嚴重', high: '高', medium: '中', low: '低', info: '資訊' };
+        var STATUS_ZH = { new: '新開', acknowledged: '已確認', investigating: '調查中', resolved: '已解決', closed: '已結案' };
+        var SOURCE_ZH = { asset_alert: '資產告警', manual: '手動建立', intel: '情資', service: '服務監控', twse: '證券重訊', auto: '自動' };
+        function zhLabel(map, value) { return map[value] || value || ''; }
+
+        function renderTable(items) {
+            const tbody = document.querySelector('#incidentTable tbody');
+            if (!items.length) {
+                tbody.innerHTML = '<tr><td colspan="9" class="empty-state">暫無事件</td></tr>';
+                return;
+            }
+            tbody.innerHTML = items.map(inc => `
+                <tr>
+                    <td><code>${inc.id}</code></td>
+                    <td><a href="javascript:void(0)" onclick="openDetail('${inc.id}')" style="color: var(--primary);">${escapeHtml(inc.title)}</a></td>
+                    <td>${inc.cve_id ? `<code>${escapeHtml(inc.cve_id)}</code>` : '-'}</td>
+                    <td><span class="badge badge-${inc.severity}">${zhLabel(SEVERITY_ZH, inc.severity)}</span></td>
+                    <td><span class="badge badge-${inc.status}">${zhLabel(STATUS_ZH, inc.status)}</span></td>
+                    <td><span class="feed-source">${escapeHtml(zhLabel(SOURCE_ZH, inc.source))}</span></td>
+                    <td>${inc.snooze_until ? formatTime(inc.snooze_until) : '-'}</td>
+                    <td>${formatTime(inc.created_at)}</td>
+                    <td style="white-space: nowrap;">
+                        ${inc.status === 'new' ? `<button class="btn btn-ghost btn-sm" onclick="acknowledge('${inc.id}')">確認</button>` : ''}
+                        ${inc.status === 'closed' ? `<button class="btn btn-ghost btn-sm" onclick="reopen('${inc.id}')">重開</button>` : ''}
+                        ${inc.status !== 'closed' ? `<button class="btn btn-ghost btn-sm" onclick="closeIncident('${inc.id}')">結案</button>` : ''}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // ── 操作 ──
+
+        async function acknowledge(id) {
+            try {
+                await api('/api/incident/acknowledge', { method: 'POST', body: JSON.stringify({ id }) });
+                loadIncidents();
+            } catch (e) { showError('確認失敗: ' + e.message); }
+        }
+
+        async function closeIncident(id) {
+            const resolution = prompt('結案說明（選填）:');
+            if (resolution === null) return;
+            try {
+                await api('/api/incident/close', { method: 'POST', body: JSON.stringify({ id, resolution }) });
+                loadIncidents();
+            } catch (e) { showError('結案失敗: ' + e.message); }
+        }
+
+        async function reopen(id) {
+            try {
+                await api('/api/incident/reopen', { method: 'POST', body: JSON.stringify({ id }) });
+                loadIncidents();
+            } catch (e) { showError('重開失敗: ' + e.message); }
+        }
+
+        async function snooze(id, hours) {
+            try {
+                await api('/api/incident/snooze', { method: 'POST', body: JSON.stringify({ id, hours }) });
+                loadIncidents();
+                if (currentDetailId === id) openDetail(id);
+            } catch (e) { showError('延後失敗: ' + e.message); }
+        }
+
+        async function addNote(id, note) {
+            try {
+                await api('/api/incident/add-note', { method: 'POST', body: JSON.stringify({ id, note }) });
+                openDetail(id);
+                loadIncidents();
+            } catch (e) { showError('新增備註失敗: ' + e.message); }
+        }
+
+        // ── Modal ──
+
+        function openCreateModal() {
+            document.getElementById('createModal').classList.add('open');
+        }
+
+        function closeCreateModal() {
+            document.getElementById('createModal').classList.remove('open');
+        }
+
+        async function submitCreate() {
+            const title = document.getElementById('newTitle').value.trim();
+            if (!title) { showError('請輸入標題'); return; }
+            const payload = {
+                title,
+                description: document.getElementById('newDescription').value.trim(),
+                cve_id: document.getElementById('newCve').value.trim(),
+                severity: document.getElementById('newSeverity').value,
+                assignee: document.getElementById('newAssignee').value.trim(),
+                source: 'manual'
+            };
+            try {
+                const r = await api('/api/incidents', { method: 'POST', body: JSON.stringify(payload) });
+                if (r.success) {
+                    closeCreateModal();
+                    ['newTitle','newDescription','newCve','newAssignee'].forEach(k => document.getElementById(k).value = '');
+                    loadIncidents();
+                } else {
+                    showError(r.error || '建立失敗');
+                }
+            } catch (e) { showError('建立失敗: ' + e.message); }
+        }
+
+        async function openDetail(id) {
+            currentDetailId = id;
+            document.getElementById('detailModal').classList.add('open');
+            document.getElementById('detailContent').innerHTML = '<div class="loading-container"><div class="spinner"></div>載入中...</div>';
+            try {
+                const inc = await api(`/api/incident/detail?id=${id}`);
+                if (inc.error) { showError(inc.error); return; }
+                document.getElementById('detailTitle').textContent = `事件 #${inc.id}`;
+                renderDetail(inc);
+            } catch (e) { showError('載入詳情失敗: ' + e.message); }
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detailModal').classList.remove('open');
+            currentDetailId = null;
+        }
+
+        function renderDetail(inc) {
+            const timeline = (inc.timeline || []).slice().reverse().map(t => `
+                <div class="timeline-item">
+                    <div class="timeline-time">${formatTime(t.timestamp)} · ${escapeHtml(t.actor || 'system')}</div>
+                    <div class="timeline-detail"><strong>${escapeHtml(t.action)}</strong>: ${escapeHtml(t.detail || '')}</div>
+                </div>
+            `).join('');
+            const notes = (inc.notes || []).slice().reverse().map(n => `
+                <div class="note-item">
+                    <div class="note-time">${formatTime(n.timestamp)}</div>
+                    <div class="note-content">${escapeHtml(n.content)}</div>
+                </div>
+            `).join('');
+
+            document.getElementById('detailContent').innerHTML = `
+                <div>
+                    <div class="badge badge-${inc.severity}">${zhLabel(SEVERITY_ZH, inc.severity)}</div>
+                    <span class="badge badge-${inc.status}">${zhLabel(STATUS_ZH, inc.status)}</span>
+                    ${inc.cve_id ? `<span class="cve-tag"><code>${escapeHtml(inc.cve_id)}</code></span>` : ''}
+                </div>
+                <div class="detail-section">
+                    <div class="detail-label">標題</div>
+                    <div class="detail-value">${escapeHtml(inc.title)}</div>
+                    <div class="detail-label">說明</div>
+                    <div class="detail-value">${escapeHtml(inc.description || '(無)')}</div>
+                    <div class="detail-label">來源</div>
+                    <div class="detail-value">${escapeHtml(zhLabel(SOURCE_ZH, inc.source))}${inc.source_ref ? ` · <code>${escapeHtml(inc.source_ref)}</code>` : ''}</div>
+                    <div class="detail-label">指派給</div>
+                    <div class="detail-value">${escapeHtml(inc.assignee || '(未指派)')}</div>
+                    <div class="detail-label">建立時間</div>
+                    <div class="detail-value">${formatTime(inc.created_at)}</div>
+                    ${inc.resolution ? `<div class="detail-label">結案說明</div><div class="detail-value">${escapeHtml(inc.resolution)}</div>` : ''}
+                </div>
+                <div class="detail-section">
+                    <div class="detail-label">操作</div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                        ${inc.status === 'new' ? `<button class="btn btn-ghost btn-sm" onclick="acknowledge('${inc.id}');closeDetailModal();">確認</button>` : ''}
+                        ${inc.status !== 'closed' ? `
+                            <button class="btn btn-ghost btn-sm" onclick="snooze('${inc.id}', 24)">延後 24h</button>
+                            <button class="btn btn-ghost btn-sm" onclick="snooze('${inc.id}', 72)">延後 3d</button>
+                            <button class="btn btn-danger btn-sm" onclick="closeIncident('${inc.id}');closeDetailModal();">結案</button>
+                        ` : `<button class="btn btn-ghost btn-sm" onclick="reopen('${inc.id}');closeDetailModal();">重開</button>`}
+                    </div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-label">新增備註</div>
+                    <textarea class="form-textarea" id="noteInput" placeholder="輸入備註..."></textarea>
+                    <div style="margin-top:8px;text-align:right;">
+                        <button class="btn btn-primary btn-sm" onclick="submitNote('${inc.id}')">送出</button>
+                    </div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-label">備註 (${(inc.notes||[]).length})</div>
+                    ${notes || '<div class="text-muted" style="font-size:13px;">尚無備註</div>'}
+                </div>
+                <div class="detail-section">
+                    <div class="detail-label">時間軸</div>
+                    <div class="timeline">${timeline || ''}</div>
+                </div>
+            `;
+        }
+
+        function submitNote(id) {
+            const el = document.getElementById('noteInput');
+            const note = (el?.value || '').trim();
+            if (!note) return;
+            el.value = '';
+            addNote(id, note);
+        }
+
+        // 點擊 overlay 關閉
+        document.querySelectorAll('.modal-overlay').forEach(ov => {
+            ov.addEventListener('click', e => { if (e.target === ov) ov.classList.remove('open'); });
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadIncidents();
+            // 支援 ?id=xxx 直接開啟詳情
+            const qs = new URLSearchParams(location.search);
+            if (qs.get('id')) openDetail(qs.get('id'));
+        });
+    </script>
+</body>
+</html>

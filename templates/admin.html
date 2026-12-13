@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>後台管理 - SOC 中心</title>
+  <link rel="stylesheet" href="/static/design-tokens.css">
+  <link rel="stylesheet" href="/static/ui-components.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: var(--font-sans); background: var(--bg-deep);
+      color: var(--text-primary); min-height: 100vh; -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    .logo-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent); box-shadow: 0 0 8px var(--accent);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+    .main { max-width: 1280px; margin: 0 auto; padding: 24px; }
+
+    .page-header { margin-bottom: 20px; }
+    .page-title { font-size: 22px; font-weight: 700; color: var(--text-primary); margin-bottom: 4px; }
+    .page-subtitle { font-size: 13px; color: var(--text-tertiary); }
+
+    /* 分頁切換 */
+    .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+    .tab-btn {
+      font-size: 13px; font-weight: 510; padding: 6px 14px; cursor: pointer;
+      background: var(--bg-card); color: var(--text-tertiary);
+      border: 1px solid var(--border-standard); border-radius: var(--radius-md);
+      transition: all 0.15s;
+    }
+    .tab-btn:hover { color: var(--text-primary); }
+    .tab-btn.active { color: var(--accent); border-color: var(--accent); }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .box {
+      background: var(--bg-card); border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 16px;
+    }
+    .box-header {
+      display: flex; align-items: center; gap: 8px; justify-content: space-between;
+      padding: 14px 18px; border-bottom: 1px solid var(--border-subtle); flex-wrap: wrap;
+    }
+    .box-title { font-size: 14px; font-weight: 590; color: var(--text-primary); }
+    .box-hint { font-size: 12px; color: var(--text-muted); }
+
+    .btn {
+      font-size: 13px; font-weight: 510; padding: 6px 14px; cursor: pointer;
+      border-radius: var(--radius-md); border: 1px solid var(--border-standard);
+      background: var(--bg-elevated); color: var(--text-secondary); transition: all 0.15s;
+    }
+    .btn:hover { color: var(--text-primary); border-color: var(--text-tertiary); }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); color: #fff; }
+    .btn-danger { background: var(--critical-bg); color: var(--critical); border-color: rgba(251,113,133,0.35); }
+    .btn-danger:hover { background: rgba(251,113,133,0.2); }
+    .btn-sm { padding: 3px 10px; font-size: 12px; }
+
+    /* 卡片設定列 */
+    .card-row {
+      display: grid;
+      grid-template-columns: 74px 44px 64px minmax(120px,1fr) minmax(160px,1.4fr) 90px 56px 56px 70px;
+      gap: 10px; align-items: center; padding: 10px 18px;
+      border-bottom: 1px solid var(--border-subtle); font-size: 13px;
+    }
+    .card-row:last-child { border-bottom: none; }
+    .card-row.head {
+      font-size: 11px; color: var(--text-muted); background: var(--bg-elevated);
+      padding: 8px 18px;
+    }
+    .card-row input[type="text"], .card-row input[type="number"], .card-row select,
+    .form-row input, .form-row select {
+      width: 100%; background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: 6px; color: var(--text-primary); padding: 5px 8px;
+      font-size: 13px; font-family: inherit; outline: none;
+    }
+    .card-row input:focus, .form-row input:focus, .form-row select:focus { border-color: var(--primary); }
+    .card-row input[type="text"].icon-input { text-align: center; }
+    .card-row .cid { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+
+    /* 站台表 */
+    .site-row {
+      display: grid;
+      grid-template-columns: minmax(120px,1fr) minmax(180px,1.6fr) 80px 90px 80px 150px;
+      gap: 10px; align-items: center; padding: 11px 18px; font-size: 13px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .site-row:last-child { border-bottom: none; }
+    .site-row.head { font-size: 11px; color: var(--text-muted); background: var(--bg-elevated); padding: 8px 18px; }
+    .site-row .surl { color: var(--text-tertiary); font-size: 12px; word-break: break-all; }
+    .site-row .actions { display: flex; gap: 6px; }
+    .status-pill { font-size: 11px; padding: 2px 8px; border-radius: 9999px; display: inline-block; }
+    .status-pill.up { background: var(--low-bg); color: var(--low); }
+    .status-pill.down { background: var(--critical-bg); color: var(--critical); }
+    .status-pill.degraded { background: var(--high-bg); color: var(--high); }
+    .status-pill.unknown { background: var(--bg-elevated); color: var(--text-muted); }
+
+    .empty { padding: 28px; text-align: center; color: var(--text-muted); font-size: 13px; }
+
+    /* 對話框 */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+      display: none; align-items: center; justify-content: center; z-index: 500; padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--bg-card); border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg); width: 100%; max-width: 520px; padding: 22px;
+      max-height: 90vh; overflow-y: auto;
+    }
+    .modal h3 { font-size: 16px; font-weight: 600; color: var(--text-primary); margin-bottom: 18px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .form-row label { font-size: 12px; color: var(--text-muted); }
+    .checkbox-row { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--text-primary); margin-bottom: 12px; }
+    .checkbox-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+    .form-error { color: var(--critical); font-size: 12px; min-height: 16px; margin-top: 4px; }
+
+    .action-row { display: flex; gap: 10px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--border-subtle); flex-wrap: wrap; }
+    .action-row:last-child { border-bottom: none; }
+    .action-desc { font-size: 12px; color: var(--text-tertiary); flex: 1; min-width: 200px; }
+    .action-result { font-size: 12px; color: var(--low); }
+  </style>
+<script src="/static/admin-auth.js"></script>
+  <script src="/static/header.js"></script>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <a href="/" class="header-home" data-short="SOC">
+      <div class="logo-dot"></div>
+      <span class="header-title">SOC 中心</span>
+    </a>
+    <nav class="header-nav">
+      <a href="/" class="nav-link">首頁</a>
+      <a href="/daily" class="nav-link">情資監控</a>
+      <a href="/service" class="nav-link">服務監控</a>
+      <a href="/assets" class="nav-link">資產檢測</a>
+      <a href="/trend" class="nav-link">趨勢分析</a>
+      <a href="/twse" class="nav-link">證券重訊</a>
+      <a href="/incidents" class="nav-link">事件管理</a>
+      <a href="/admin" class="nav-link active" aria-current="page">⚙️ 後台</a>
+    </nav>
+  </div>
+</div>
+
+<main class="main">
+  <div class="page-header">
+    <div class="page-title">⚙️ 後台管理</div>
+    <div class="page-subtitle">首頁卡片、監控站台、重大判定門檻與資料更新都在這裡設定，不需要手動改設定檔</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="cards" onclick="switchTab('cards')">首頁卡片</button>
+    <button class="tab-btn" data-tab="sites" onclick="switchTab('sites')">監控站台</button>
+    <button class="tab-btn" data-tab="criteria" onclick="switchTab('criteria')">判定標準</button>
+    <button class="tab-btn" data-tab="llm" onclick="switchTab('llm')">LLM 設定</button>
+    <button class="tab-btn" data-tab="actions" onclick="switchTab('actions')">資料更新</button>
+  </div>
+
+  <!-- ── 首頁卡片 ── -->
+  <section class="panel active" id="panel-cards">
+    <div class="box">
+      <div class="box-header">
+        <div class="box-title">首頁卡片</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn" onclick="resetCards()">還原預設</button>
+          <button class="btn btn-primary" onclick="saveCards()">儲存卡片設定</button>
+        </div>
+      </div>
+      <div class="card-row head">
+        <div>順序</div><div>啟用</div><div>圖示</div><div>標題</div><div>說明</div>
+        <div>寬度</div><div>統計</div><div>跑馬燈</div><div>速度(秒)</div>
+      </div>
+      <div id="cardRows"><div class="empty">載入中…</div></div>
+      <div class="box-header" style="border-top:1px solid var(--border-subtle);border-bottom:none;">
+        <div class="box-hint">用 ↑ ↓ 調整順序（首頁就照這個順序排），寬度 6 = 半排（兩張並排）、12 = 整排。儲存後首頁重新整理即生效。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 監控站台 ── -->
+  <section class="panel" id="panel-sites">
+    <div class="box">
+      <div class="box-header">
+        <div class="box-title">服務監控站台</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn" onclick="checkAllSites()">全部檢測</button>
+          <button class="btn btn-primary" onclick="openSiteModal()">＋ 新增站台</button>
+        </div>
+      </div>
+      <div class="site-row head">
+        <div>名稱</div><div>網址</div><div>狀態</div><div>回應</div><div>SSL</div><div>操作</div>
+      </div>
+      <div id="siteRows"><div class="empty">載入中…</div></div>
+      <div class="box-header" style="border-top:1px solid var(--border-subtle);border-bottom:none;">
+        <div class="box-hint">設定會直接寫入 monitored_sites.ini（由後台維護，請勿手動編輯）。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 判定標準 ── -->
+  <section class="panel" id="panel-criteria">
+    <div class="box">
+      <div class="box-header">
+        <div class="box-title">重大情資判定標準</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn" onclick="resetSettings()">還原預設</button>
+          <button class="btn btn-primary" onclick="saveSettings()">儲存判定標準</button>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <div class="action-desc">
+          <strong style="color:var(--text-primary);">CVSS 重大門檻</strong><br>
+          情資的 CVSS 分數達此值才算「重大／高優先」。預設 7.0（7 分以上）。
+        </div>
+        <input type="number" id="cvssMajor" min="0" max="10" step="0.1" value="7.0"
+               style="width:110px;padding:8px 10px;border-radius:8px;border:1px solid var(--border-subtle);background:var(--bg-elevated);color:var(--text-primary);font-size:14px;">
+      </div>
+
+      <div class="action-row">
+        <div class="action-desc">
+          <strong style="color:var(--text-primary);">CVSS 危急門檻</strong><br>
+          達此值標示為「危急」（critical），必須大於或等於重大門檻。預設 9.0。
+        </div>
+        <input type="number" id="cvssCritical" min="0" max="10" step="0.1" value="9.0"
+               style="width:110px;padding:8px 10px;border-radius:8px;border:1px solid var(--border-subtle);background:var(--bg-elevated);color:var(--text-primary);font-size:14px;">
+      </div>
+
+      <div class="action-row">
+        <div class="action-desc">
+          <strong style="color:var(--text-primary);">沒有 CVE 分數的情資仍列為高優先</strong><br>
+          多數新聞稿沒有 CVE、也就沒有 CVSS 分數。勾選＝依關鍵字嚴重度判定；
+          取消＝只認「有分數且達門檻」的情資，沒有分數的一律歸到「其他情報」。
+        </div>
+        <input type="checkbox" id="newsAsMajor" checked style="width:20px;height:20px;">
+      </div>
+
+      <div class="box-header" style="border-top:1px solid var(--border-subtle);border-bottom:none;">
+        <div class="box-hint" id="critImpact">載入中…</div>
+      </div>
+      <div class="box-header" style="border-bottom:none;">
+        <div class="box-hint">
+          分數來自 NVD（有快取，抓不到分數時該筆依上方勾選決定）。儲存後所有頁面立即套用，
+          不需重新抓取情資；設定寫入 <code>config/settings.json</code>。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── LLM 設定 ── -->
+  <section class="panel" id="panel-llm">
+    <div class="box">
+      <div class="box-header">
+        <div class="box-title">LLM 連線設定</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn" onclick="fetchLlmModels()">抓取模型清單</button>
+          <button class="btn" onclick="testLlm()">測試連線</button>
+          <button class="btn" onclick="clearLlmKey()">清除 Key</button>
+          <button class="btn btn-primary" onclick="saveLlm()">儲存 LLM 設定</button>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <div class="action-desc">
+          <strong style="color:var(--text-primary);">API 位址（Base URL）</strong><br>
+          OpenAI 相容端點，例如 <code>https://integrate.api.nvidia.com/v1</code>、<code>https://api.openai.com/v1</code>；
+          本機 Ollama 可填 <code>http://127.0.0.1:11434/v1</code>。
+        </div>
+        <input type="text" id="llmBaseUrl" value="https://api.openai.com/v1"
+               style="width:340px;padding:8px 10px;border-radius:8px;border:1px solid var(--border-subtle);background:var(--bg-elevated);color:var(--text-primary);font-size:13px;">
+      </div>
+
+      <div class="action-row">
+        <div class="action-desc">
+          <strong style="color:var(--text-primary);">模型名稱</strong><br>
+          可先按「抓取模型清單」取得可用模型，再從清單挑選。
+        </div>
+        <input type="text" id="llmModel" list="llmModelList" value="gpt-4o-mini"
+               style="width:340px;padding:8px 10px;border-radius:8px;border:1px solid var(--border-subtle);background:var(--bg-elevated);color:var(--text-primary);font-size:13px;">
+        <datalist id="llmModelList"></datalist>
+      </div>
+
+      <div class="action-row">
+        <div class="action-desc">
+          <strong style="color:var(--text-primary);">API Key</strong><br>
+          加密後存放於 <code>config/llm_config.ini</code>；留空＝沿用已儲存的 Key（目前：<span id="llmKeyMasked">—</span>）。
+        </div>
+        <input type="password" id="llmApiKey" autocomplete="new-password" placeholder="貼上 API Key（留空表示不變更）"
+               style="width:340px;padding:8px 10px;border-radius:8px;border:1px solid var(--border-subtle);background:var(--bg-elevated);color:var(--text-primary);font-size:13px;">
+      </div>
+
+      <div class="action-row">
+        <div class="action-desc">
+          <strong style="color:var(--text-primary);">啟用 AI 分析</strong><br>
+          勾選後，趨勢分析的週報／月報會呼叫此模型產生高階摘要與影響分析；失敗時自動退回規則引擎。
+        </div>
+        <input type="checkbox" id="llmEnabled" style="width:20px;height:20px;">
+      </div>
+
+      <div class="action-row">
+        <div class="action-desc">
+          <strong style="color:var(--text-primary);">情資 AI 過濾</strong><br>
+          用 LLM 剔除明顯不是威脅的新聞（只處理沒有 CVE 的一般報導），減少首頁與日報的雜訊。
+        </div>
+        <input type="checkbox" id="llmFilterThreats" checked style="width:20px;height:20px;">
+      </div>
+
+      <div class="action-row">
+        <div class="action-desc">
+          <strong style="color:var(--text-primary);">日報 AI 深度分析</strong><br>
+          每日情資產生態勢、關鍵風險、攻擊趨勢、影響分析與建議，顯示在 <code>/daily</code> 的「AI 深度分析」區塊。
+        </div>
+        <input type="checkbox" id="llmDailyAnalysis" checked style="width:20px;height:20px;">
+      </div>
+
+      <div class="action-row">
+        <div class="action-desc">
+          <strong style="color:var(--text-primary);">事件開案 AI 審核</strong><br>
+          資產告警開案前再由 LLM 確認是否為該資產的真實風險；同一告警 7 天內不重複詢問。
+        </div>
+        <input type="checkbox" id="llmIncidentReview" checked style="width:20px;height:20px;">
+      </div>
+
+      <div class="action-row">
+        <div class="action-desc">
+          <strong style="color:var(--text-primary);">重訊 AI 驗證</strong><br>
+          證交所第 26 款公告若未命中資安關鍵字，再由 LLM 判斷是否為真正的資安事件。
+        </div>
+        <input type="checkbox" id="llmTwseVerify" checked style="width:20px;height:20px;">
+      </div>
+
+      <div class="action-row">
+        <div class="action-desc">
+          <strong style="color:var(--text-primary);">最大 Token 數 / 溫度</strong><br>
+          Token 越大越完整但越慢；溫度 0～1，越低越穩定（建議 0.2～0.4）。
+        </div>
+        <div style="display:flex;gap:8px;">
+          <input type="number" id="llmMaxTokens" min="200" max="32000" step="100" value="2000"
+                 style="width:110px;padding:8px 10px;border-radius:8px;border:1px solid var(--border-subtle);background:var(--bg-elevated);color:var(--text-primary);font-size:13px;">
+          <input type="number" id="llmTemperature" min="0" max="1" step="0.1" value="0.3"
+                 style="width:90px;padding:8px 10px;border-radius:8px;border:1px solid var(--border-subtle);background:var(--bg-elevated);color:var(--text-primary);font-size:13px;">
+        </div>
+      </div>
+
+      <div class="action-row">
+        <div class="action-desc">
+          <strong style="color:var(--text-primary);">容許自簽 TLS 憑證</strong><br>
+          僅在公司內部自架模型且使用自簽憑證時勾選，公開端點請保持關閉。
+        </div>
+        <input type="checkbox" id="llmInsecure" style="width:20px;height:20px;">
+      </div>
+
+      <div class="box-header" style="border-top:1px solid var(--border-subtle);border-bottom:none;">
+        <div class="box-hint" id="llmStatus">載入中…</div>
+      </div>
+      <div class="box-header" style="border-bottom:none;">
+        <div class="box-hint">
+          其他模組可直接呼叫：<code>llm_config.chat(messages)</code>、<code>llm_config.chat_json(messages)</code>；
+          背景流程請用 <code>llm_config.try_chat(...)</code>（失敗回 <code>None</code>），
+          或用 <code>llm_config.yes_no(prompt)</code> 做是非判斷。呼叫前先以 <code>llm_config.is_available()</code> 確認。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 資料更新 ── -->
+  <section class="panel" id="panel-actions">
+    <div class="box">
+      <div class="box-header"><div class="box-title">立即抓取 / 檢測</div></div>
+      <div class="action-row">
+        <button class="btn" onclick="doRefresh('security')">情資重新抓取</button>
+        <div class="action-desc">抓取 CISA、台灣資安新聞、漏洞等 RSS 來源，寫入今日歷史檔。</div>
+        <span class="action-result" id="res-security"></span>
+      </div>
+      <div class="action-row">
+        <button class="btn" onclick="doRefresh('service')">站台全部檢測</button>
+        <div class="action-desc">重新檢查所有啟用中的監控站台（HTTP 狀態、回應時間、SSL 到期）。</div>
+        <span class="action-result" id="res-service"></span>
+      </div>
+      <div class="action-row">
+        <button class="btn" onclick="doRefresh('twse')">證交所重訊重抓</button>
+        <div class="action-desc">抓取證交所／櫃買中心「第 26 款」資安相關重大訊息。</div>
+        <span class="action-result" id="res-twse"></span>
+      </div>
+    </div>
+    <div class="box">
+      <div class="box-header"><div class="box-title">標題翻譯（Google 翻譯）</div></div>
+      <div class="action-row">
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;">
+          <input type="checkbox" id="trEnabled" onchange="saveTranslateEnabled()"> 啟用標題翻譯
+        </label>
+        <div class="action-desc">只翻 CISA／高優先的英文標題，翻過就存快取不再發請求；每日上限 40 筆、每次最多 20 筆，遇到 429 會自動暫停 6 小時。</div>
+      </div>
+      <div class="action-row">
+        <button class="btn" id="trRunBtn" onclick="doTranslate()">翻譯今日標題</button>
+        <div class="action-desc" id="trStatus">載入中…</div>
+        <span class="action-result" id="res-translate"></span>
+      </div>
+    </div>
+    <div class="box">
+      <div class="box-header"><div class="box-title">設定檔位置</div></div>
+      <div class="action-row"><div class="action-desc">首頁卡片：<code>config/cards.json</code>　·　監控站台：<code>monitored_sites.ini</code>　·　判定標準：<code>config/settings.json</code>　·　翻譯開關：<code>config/translate.json</code>（皆由本頁寫入）</div></div>
+    </div>
+  </section>
+</main>
+
+<!-- 站台編輯視窗 -->
+<div class="modal-backdrop" id="siteModal">
+  <div class="modal">
+    <h3 id="siteModalTitle">新增站台</h3>
+    <div class="form-row">
+      <label>站台名稱（唯一識別，建立後不可改）</label>
+      <input type="text" id="fName" placeholder="例如：公司官網">
+    </div>
+    <div class="form-row">
+      <label>網址</label>
+      <input type="text" id="fUrl" placeholder="https://www.example.com">
+    </div>
+    <div class="form-grid">
+      <div class="form-row">
+        <label>HTTP 方法</label>
+        <select id="fMethod"><option value="GET">GET</option><option value="HEAD">HEAD</option></select>
+      </div>
+      <div class="form-row">
+        <label>預期狀態碼</label>
+        <input type="number" id="fExpected" value="200">
+      </div>
+      <div class="form-row">
+        <label>逾時（秒）</label>
+        <input type="number" id="fTimeout" value="10">
+      </div>
+      <div class="form-row">
+        <label>SSL 憑證到期檢查</label>
+        <select id="fCheckSsl"><option value="true">啟用</option><option value="false">停用</option></select>
+      </div>
+    </div>
+    <div class="checkbox-row">
+      <label><input type="checkbox" id="fVerify" checked> 驗證 SSL 憑證</label>
+      <label><input type="checkbox" id="fEnabled" checked> 啟用監控</label>
+    </div>
+    <div class="form-error" id="formError"></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeSiteModal()">取消</button>
+      <button class="btn btn-primary" id="saveBtn" onclick="saveSite()">儲存</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/ui.js"></script>
+<script>
+  // ── LLM 設定 ─────────────────────────────────────────
+  function setLlmStatus(msg, isError) {
+    var el = document.getElementById('llmStatus');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = isError ? 'var(--critical)' : '';
+  }
+
+  function loadLlm() {
+    fetch('/api/llm-config', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.error) { setLlmStatus('載入失敗：' + d.error, true); return; }
+        document.getElementById('llmBaseUrl').value = d.llm_base_url || '';
+        document.getElementById('llmModel').value = d.llm_model || '';
+        document.getElementById('llmEnabled').checked = !!d.ai_analysis_enabled;
+        document.getElementById('llmMaxTokens').value = d.ai_max_tokens || 2000;
+        document.getElementById('llmTemperature').value = d.ai_temperature != null ? d.ai_temperature : 0.3;
+        document.getElementById('llmInsecure').checked = !!d.allow_insecure_tls;
+        document.getElementById('llmFilterThreats').checked = d.ai_filter_threats !== false;
+        document.getElementById('llmDailyAnalysis').checked = d.ai_daily_analysis !== false;
+        document.getElementById('llmIncidentReview').checked = d.incident_open_llm_review !== false;
+        document.getElementById('llmTwseVerify').checked = d.ai_twse_verify !== false;
+        document.getElementById('llmKeyMasked').textContent = d.api_key_masked || '尚未設定';
+        setLlmStatus(d.has_api_key
+          ? '目前狀態：已設定 API Key，' + (d.ai_analysis_enabled ? 'AI 分析已啟用。' : '但尚未啟用 AI 分析。')
+          : '目前狀態：尚未設定 API Key。');
+      })
+      .catch(function (e) { setLlmStatus('載入失敗：' + e.message, true); });
+  }
+
+  function llmForm() {
+    return {
+      llm_base_url: document.getElementById('llmBaseUrl').value.trim(),
+      llm_model: document.getElementById('llmModel').value.trim(),
+      llm_api_key: document.getElementById('llmApiKey').value.trim(),
+      ai_analysis_enabled: document.getElementById('llmEnabled').checked,
+      ai_filter_threats: document.getElementById('llmFilterThreats').checked,
+      ai_daily_analysis: document.getElementById('llmDailyAnalysis').checked,
+      incident_open_llm_review: document.getElementById('llmIncidentReview').checked,
+      ai_twse_verify: document.getElementById('llmTwseVerify').checked,
+      ai_max_tokens: parseInt(document.getElementById('llmMaxTokens').value, 10) || 2000,
+      ai_temperature: parseFloat(document.getElementById('llmTemperature').value),
+      allow_insecure_tls: document.getElementById('llmInsecure').checked
+    };
+  }
+
+  function saveLlm() {
+    var payload = llmForm();
+    if (!payload.llm_base_url) { setLlmStatus('請填寫 API 位址。', true); return; }
+    if (!payload.llm_model) { setLlmStatus('請填寫模型名稱。', true); return; }
+    setLlmStatus('儲存中…');
+    fetch('/api/llm-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success === false || d.error) { setLlmStatus('儲存失敗：' + (d.error || '未知錯誤'), true); return; }
+      document.getElementById('llmApiKey').value = '';
+      document.getElementById('llmKeyMasked').textContent = d.api_key_masked || '尚未設定';
+      setLlmStatus('已儲存（' + (d.llm_model || '') + '）。' + (d.ai_analysis_enabled ? 'AI 已啟用：週報／月報摘要、情資過濾、日報分析與事件審核會依上方勾選執行。' : 'AI 分析未啟用。'));
+      if (window.Toast) Toast.success('LLM 設定已儲存');
+    }).catch(function (e) { setLlmStatus('儲存失敗：' + e.message, true); });
+  }
+
+  function clearLlmKey() {
+    if (!confirm('確定要清除已儲存的 API Key？清除後 AI 分析會停用。')) return;
+    fetch('/api/llm-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clear_api_key: true, ai_analysis_enabled: false })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.error) { setLlmStatus('清除失敗：' + d.error, true); return; }
+      document.getElementById('llmApiKey').value = '';
+      document.getElementById('llmEnabled').checked = false;
+      document.getElementById('llmKeyMasked').textContent = '尚未設定';
+      setLlmStatus('已清除 API Key。');
+      if (window.Toast) Toast.success('已清除 API Key');
+    }).catch(function (e) { setLlmStatus('清除失敗：' + e.message, true); });
+  }
+
+  function testLlm() {
+    var payload = llmForm();
+    setLlmStatus('測試連線中，最多約 60 秒…');
+    fetch('/api/llm-test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      setLlmStatus((d.success ? '✅ ' : '❌ ') + (d.message || ''), !d.success);
+    }).catch(function (e) { setLlmStatus('測試失敗：' + e.message, true); });
+  }
+
+  function fetchLlmModels() {
+    var payload = llmForm();
+    setLlmStatus('取得模型清單中…');
+    fetch('/api/llm-models', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      var list = document.getElementById('llmModelList');
+      var models = d.models || [];
+      list.innerHTML = models.map(function (m) {
+        return '<option value="' + escapeHtml(m) + '"></option>';
+      }).join('');
+      setLlmStatus(d.success ? ('✅ 取得 ' + models.length + ' 個模型，請從模型欄位下拉挑選。') : ('❌ ' + (d.error || '取得失敗')), !d.success);
+    }).catch(function (e) { setLlmStatus('取得失敗：' + e.message, true); });
+  }
+
+  // ── 分頁 ─────────────────────────────────────────────
+  function switchTab(name) {
+    document.querySelectorAll('.tab-btn').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.tab === name);
+    });
+    document.querySelectorAll('.panel').forEach(function (p) {
+      p.classList.toggle('active', p.id === 'panel-' + name);
+    });
+  }
+
+  // ── 卡片設定 ─────────────────────────────────────────
+  var cardsData = [];
+
+  function loadCards() {
+    fetch('/api/cards', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        cardsData = data.cards || [];
+        renderCards();
+      })
+      .catch(function (e) {
+        document.getElementById('cardRows').innerHTML = '<div class="empty">載入失敗：' + escapeHtml(e.message) + '</div>';
+      });
+  }
+
+  function renderCards() {
+    var wrap = document.getElementById('cardRows');
+    if (!cardsData.length) { wrap.innerHTML = '<div class="empty">沒有卡片設定</div>'; return; }
+    wrap.innerHTML = cardsData.map(function (c, i) {
+      var w = c.gridPos && c.gridPos.w ? c.gridPos.w : 6;
+      var last = cardsData.length - 1;
+      return '<div class="card-row" data-idx="' + i + '">'
+        + '<div style="display:flex;gap:4px;">'
+        + '<button class="btn btn-sm" ' + (i === 0 ? 'disabled style="opacity:.35;cursor:default;"' : '') + ' onclick="moveCard(' + i + ',-1)" title="上移">↑</button>'
+        + '<button class="btn btn-sm" ' + (i === last ? 'disabled style="opacity:.35;cursor:default;"' : '') + ' onclick="moveCard(' + i + ',1)" title="下移">↓</button>'
+        + '</div>'
+        + '<div><input type="checkbox" ' + (c.enabled ? 'checked' : '') + ' onchange="onCardField(' + i + ',\'enabled\',this.checked)"></div>'
+        + '<div><input class="icon-input" type="text" maxlength="4" value="' + escapeHtml(c.icon || '') + '" oninput="onCardField(' + i + ',\'icon\',this.value)"></div>'
+        + '<div><input type="text" value="' + escapeHtml(c.title || '') + '" oninput="onCardField(' + i + ',\'title\',this.value)"></div>'
+        + '<div><input type="text" value="' + escapeHtml(c.desc || '') + '" oninput="onCardField(' + i + ',\'desc\',this.value)"></div>'
+        + '<div><select onchange="onCardField(' + i + ',\'w\',parseInt(this.value,10))">'
+        + '<option value="6"' + (w === 6 ? ' selected' : '') + '>半排 6</option>'
+        + '<option value="12"' + (w === 12 ? ' selected' : '') + '>整排 12</option>'
+        + '</select></div>'
+        + '<div><input type="checkbox" ' + (c.show_stats ? 'checked' : '') + ' onchange="onCardField(' + i + ',\'show_stats\',this.checked)"></div>'
+        + '<div><input type="checkbox" ' + (c.show_marquee ? 'checked' : '') + ' onchange="onCardField(' + i + ',\'show_marquee\',this.checked)"></div>'
+        + '<div><input type="number" min="5" max="300" value="' + (c.marquee_speed || 40) + '" oninput="onCardField(' + i + ',\'marquee_speed\',parseInt(this.value,10)||40)"></div>'
+        + '</div>';
+    }).join('');
+  }
+
+  function moveCard(idx, dir) {
+    var j = idx + dir;
+    if (j < 0 || j >= cardsData.length) return;
+    var tmp = cardsData[idx];
+    cardsData[idx] = cardsData[j];
+    cardsData[j] = tmp;
+    renderCards();
+  }
+
+  // 依「目前順序 + 寬度」重算 gridPos，首頁才會照這個順序與寬度排列
+  function recomputeGridPos() {
+    var y = 0, x = 0;
+    cardsData.forEach(function (c) {
+      var w = c.gridPos && c.gridPos.w ? c.gridPos.w : 6;
+      if (x > 0 && (x + w > 12 || w === 12)) { y += 2; x = 0; }
+      c.gridPos = c.gridPos || {};
+      c.gridPos.x = x;
+      c.gridPos.y = y;
+      c.gridPos.w = w;
+      c.gridPos.h = 2;
+      if (w === 12) { y += 2; x = 0; }
+      else { x += w; if (x >= 12) { y += 2; x = 0; } }
+    });
+  }
+
+  function onCardField(idx, field, value) {
+    var c = cardsData[idx];
+    if (!c) return;
+    if (field === 'w') {
+      c.gridPos = c.gridPos || {};
+      c.gridPos.w = value;
+    } else {
+      c[field] = value;
+    }
+  }
+
+  function saveCards() {
+    recomputeGridPos();
+    fetch('/api/cards', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cards: cardsData })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success === false) { showError(d.error || '儲存失敗'); return; }
+      if (window.Toast) Toast.success('卡片設定已儲存');
+    }).catch(function (e) { showError('儲存失敗：' + e.message); });
+  }
+
+  function resetCards() {
+    if (!confirm('確定把所有卡片設定還原成預設值？')) return;
+    fetch('/api/cards/reset', { method: 'POST' })
+      .then(function (r) { return r.json(); })
+      .then(function () { if (window.Toast) Toast.success('已還原預設'); loadCards(); })
+      .catch(function (e) { showError('還原失敗：' + e.message); });
+  }
+
+  // ── 站台管理 ─────────────────────────────────────────
+  var sitesData = [];
+  var editingSite = null;
+
+  function loadSites() {
+    fetch('/api/sites', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        sitesData = data.sites || [];
+        renderSites();
+      })
+      .catch(function (e) {
+        document.getElementById('siteRows').innerHTML = '<div class="empty">載入失敗：' + escapeHtml(e.message) + '</div>';
+      });
+  }
+
+  function renderSites() {
+    var wrap = document.getElementById('siteRows');
+    if (!sitesData.length) {
+      wrap.innerHTML = '<div class="empty">尚無監控站台，請按「＋ 新增站台」</div>';
+      return;
+    }
+    wrap.innerHTML = sitesData.map(function (s) {
+      var enabled = (s.enabled || 'true') === 'true';
+      var st = enabled ? (s.status || 'unknown') : 'unknown';
+      var stText = !enabled ? '停用' : (st === 'up' ? '正常' : st === 'down' ? '異常' : st === 'degraded' ? '降級' : '未知');
+      var rt = s.response_time != null ? s.response_time + 'ms' : '—';
+      var ssl = s.ssl_expiry_days != null ? s.ssl_expiry_days + ' 天' : '—';
+      return '<div class="site-row">'
+        + '<div>' + escapeHtml(s.name) + '</div>'
+        + '<div class="surl">' + escapeHtml(s.url) + '</div>'
+        + '<div><span class="status-pill ' + st + '">' + stText + '</span></div>'
+        + '<div>' + rt + '</div>'
+        + '<div>' + ssl + '</div>'
+        + '<div class="actions">'
+        + '<button class="btn btn-sm" onclick="openSiteModal(\'' + escapeJs(s.name) + '\')">編輯</button>'
+        + '<button class="btn btn-sm" onclick="toggleSite(\'' + escapeJs(s.name) + '\',' + enabled + ')">' + (enabled ? '停用' : '啟用') + '</button>'
+        + '<button class="btn btn-sm btn-danger" onclick="deleteSite(\'' + escapeJs(s.name) + '\')">刪除</button>'
+        + '</div>'
+        + '</div>';
+    }).join('');
+  }
+
+  function escapeJs(s) {
+    return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  }
+
+  function openSiteModal(name) {
+    editingSite = name || null;
+    var s = name ? sitesData.find(function (x) { return x.name === name; }) : null;
+    document.getElementById('siteModalTitle').textContent = s ? '編輯站台' : '新增站台';
+    document.getElementById('formError').textContent = '';
+    document.getElementById('fName').value = s ? s.name : '';
+    document.getElementById('fName').disabled = !!s;
+    document.getElementById('fUrl').value = s ? s.url : '';
+    document.getElementById('fMethod').value = s ? (s.method || 'GET') : 'GET';
+    document.getElementById('fExpected').value = s ? (s.expected_status || '200') : '200';
+    document.getElementById('fTimeout').value = s ? (s.timeout || '10') : '10';
+    document.getElementById('fCheckSsl').value = s ? String(s.check_ssl_expiry !== 'false') : 'true';
+    document.getElementById('fVerify').checked = s ? String(s.verify_ssl !== 'false') : true;
+    document.getElementById('fEnabled').checked = s ? String(s.enabled !== 'false') : true;
+    document.getElementById('siteModal').classList.add('open');
+    document.getElementById('fUrl').focus();
+  }
+
+  function closeSiteModal() {
+    document.getElementById('siteModal').classList.remove('open');
+    editingSite = null;
+  }
+
+  function saveSite() {
+    var errEl = document.getElementById('formError');
+    var btn = document.getElementById('saveBtn');
+    var payload = {
+      name: editingSite || document.getElementById('fName').value.trim(),
+      url: document.getElementById('fUrl').value.trim(),
+      method: document.getElementById('fMethod').value,
+      expected_status: document.getElementById('fExpected').value || '200',
+      timeout: document.getElementById('fTimeout').value || '10',
+      verify_ssl: document.getElementById('fVerify').checked,
+      check_ssl_expiry: document.getElementById('fCheckSsl').value === 'true',
+      enabled: document.getElementById('fEnabled').checked
+    };
+    if (!payload.name || !payload.url) { errEl.textContent = '站台名稱與網址為必填'; return; }
+    errEl.textContent = '';
+    btn.disabled = true;
+    btn.textContent = '儲存中…';
+    fetch(editingSite ? '/api/sites/update' : '/api/sites/add', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (!res.ok || res.d.success === false) { errEl.textContent = res.d.message || res.d.error || '儲存失敗'; return; }
+        if (window.Toast) Toast.success(res.d.message || '已儲存');
+        closeSiteModal();
+        loadSites();
+      })
+      .catch(function (e) { errEl.textContent = '儲存失敗：' + e.message; })
+      .then(function () { btn.disabled = false; btn.textContent = '儲存'; });
+  }
+
+  function deleteSite(name) {
+    if (!confirm('確定要刪除站台「' + name + '」？')) return;
+    fetch('/api/sites/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success === false) { showError(d.message || '刪除失敗'); return; }
+      if (window.Toast) Toast.success(d.message || '已刪除');
+      loadSites();
+    }).catch(function (e) { showError('刪除失敗：' + e.message); });
+  }
+
+  function toggleSite(name, currentlyEnabled) {
+    fetch('/api/sites/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name, enabled: !currentlyEnabled })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success === false) { showError(d.message || '更新失敗'); return; }
+      if (window.Toast) Toast.success(currentlyEnabled ? '已停用監控' : '已啟用監控');
+      loadSites();
+    }).catch(function (e) { showError('更新失敗：' + e.message); });
+  }
+
+  function checkAllSites() {
+    fetch('/api/service/refresh', { method: 'POST' })
+      .then(function (r) { return r.json(); })
+      .then(function () { if (window.Toast) Toast.success('已開始檢測，稍後重新整理查看結果'); })
+      .catch(function (e) { showError('檢測失敗：' + e.message); });
+  }
+
+  // ── 標題翻譯 ─────────────────────────────────────────
+  function setTranslateStatus(msg, isError) {
+    var el = document.getElementById('trStatus');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = isError ? 'var(--critical)' : '';
+  }
+
+  function setTranslateResult(msg) {
+    var el = document.getElementById('res-translate');
+    if (el) el.textContent = msg;
+  }
+
+  function loadTranslateStatus() {
+    fetch('/api/translate/status', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.error) { setTranslateStatus('載入失敗：' + d.error, true); return; }
+        document.getElementById('trEnabled').checked = !!d.enabled;
+        var parts = [
+          '今日已翻 ' + (d.today_count || 0) + ' / ' + (d.daily_cap || 0) + ' 筆',
+          '快取 ' + (d.cache_size || 0) + ' 筆',
+          '待翻 ' + (d.pending || 0) + ' 筆'
+        ];
+        if (d.blocked_until) {
+          parts.push('暫停至 ' + new Date(d.blocked_until * 1000).toLocaleString('zh-TW'));
+        }
+        setTranslateStatus(parts.join('　·　'));
+        document.getElementById('trRunBtn').disabled = !d.enabled || !!d.blocked_until;
+      })
+      .catch(function (e) { setTranslateStatus('載入失敗：' + e.message, true); });
+  }
+
+  function saveTranslateEnabled() {
+    var enabled = document.getElementById('trEnabled').checked;
+    fetch('/api/translate/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ enabled: enabled })
+    }).then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.success === false) {
+          showError(d.error || '設定失敗');
+          loadTranslateStatus();
+          return;
+        }
+        if (window.Toast) Toast.success(enabled ? '已啟用標題翻譯' : '已停用標題翻譯');
+        loadTranslateStatus();
+      }).catch(function (e) {
+        showError('設定失敗：' + e.message);
+        loadTranslateStatus();
+      });
+  }
+
+  function doTranslate() {
+    var btn = document.getElementById('trRunBtn');
+    if (btn) btn.disabled = true;
+    setTranslateResult('翻譯中…');
+    fetch('/api/translate/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ limit: 20 })
+    }).then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.success === false) {
+          setTranslateResult('✘ ' + (d.error || '翻譯失敗'));
+        } else {
+          var msg = '✔ 翻譯 ' + (d.translated || 0) + ' 筆、快取命中 ' + (d.cached || 0)
+            + ' 筆，剩 ' + (d.pending || 0) + ' 筆待翻';
+          if (d.reason) msg += '（' + d.reason + '）';
+          setTranslateResult(msg);
+        }
+        loadTranslateStatus();
+      }).catch(function (e) {
+        setTranslateResult('✘ ' + e.message);
+        loadTranslateStatus();
+      });
+  }
+
+  // ── 資料更新 ─────────────────────────────────────────
+  function doRefresh(which) {
+    var el = document.getElementById('res-' + which);
+    var url = which === 'security' ? '/api/security/refresh'
+      : which === 'service' ? '/api/service/refresh'
+        : '/api/twse/announcements?force=1';
+    var method = which === 'twse' ? 'GET' : 'POST';
+    if (el) el.textContent = '執行中…';
+    fetch(url, { method: method })
+      .then(function (r) { return r.json(); })
+      .then(function () {
+        if (el) el.textContent = '✔ 已觸發（' + new Date().toLocaleTimeString('zh-TW') + '）';
+      })
+      .catch(function (e) { if (el) el.textContent = '✘ ' + e.message; });
+  }
+
+  // ── 判定標準 ─────────────────────────────────────────
+  function loadSettings() {
+    fetch('/api/settings', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var s = d.settings || {};
+        document.getElementById('cvssMajor').value = (s.cvss_major != null ? s.cvss_major : 7).toFixed(1);
+        document.getElementById('cvssCritical').value = (s.cvss_critical != null ? s.cvss_critical : 9).toFixed(1);
+        document.getElementById('newsAsMajor').checked = s.news_as_major !== false;
+        renderImpact(d);
+      })
+      .catch(function (e) {
+        document.getElementById('critImpact').textContent = '載入失敗：' + e.message;
+      });
+  }
+
+  function renderImpact(d) {
+    var el = document.getElementById('critImpact');
+    if (!el) return;
+    var im = (d && d.impact) || {};
+    var thr = (im.threshold != null) ? Number(im.threshold).toFixed(1) : '—';
+    el.textContent = '目前門檻 ' + thr
+      + '：今日情資 ' + (im.today_total || 0) + ' 筆，其中 '
+      + (im.scored || 0) + ' 筆有 CVSS 分數，列為重大 ' + (im.major || 0) + ' 筆。';
+  }
+
+  function saveSettings() {
+    var major = parseFloat(document.getElementById('cvssMajor').value);
+    var critical = parseFloat(document.getElementById('cvssCritical').value);
+    if (isNaN(major) || isNaN(critical) || major < 0 || major > 10 || critical < 0 || critical > 10) {
+      showError('門檻必須是 0 到 10 之間的數字');
+      return;
+    }
+    fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cvss_major: major,
+        cvss_critical: critical,
+        news_as_major: document.getElementById('newsAsMajor').checked
+      })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success === false) { showError(d.error || '儲存失敗'); return; }
+      document.getElementById('cvssMajor').value = d.settings.cvss_major.toFixed(1);
+      document.getElementById('cvssCritical').value = d.settings.cvss_critical.toFixed(1);
+      document.getElementById('newsAsMajor').checked = d.settings.news_as_major !== false;
+      renderImpact(d);
+      if (window.Toast) Toast.success(d.message || '已儲存');
+    }).catch(function (e) { showError('儲存失敗：' + e.message); });
+  }
+
+  function resetSettings() {
+    if (!confirm('確定把判定標準還原成預設（重大 7.0、危急 9.0、無 CVE 情資列入高優先）？')) return;
+    fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cvss_major: 7.0, cvss_critical: 9.0, news_as_major: true })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success === false) { showError(d.error || '還原失敗'); return; }
+      document.getElementById('cvssMajor').value = '7.0';
+      document.getElementById('cvssCritical').value = '9.0';
+      document.getElementById('newsAsMajor').checked = true;
+      renderImpact(d);
+      if (window.Toast) Toast.success('已還原預設');
+    }).catch(function (e) { showError('還原失敗：' + e.message); });
+  }
+
+  // ── 初始化 ───────────────────────────────────────────
+  loadCards();
+  loadSites();
+  loadSettings();
+  loadLlm();
+  loadTranslateStatus();
+</script>
+</body>
+</html>

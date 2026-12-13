@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>資安情資監控日報</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/design-tokens.css">
+  <style>
+    /* 版面複製自 D:\LAB\security-panel\templates\dashboard.html */
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: var(--font-sans); background: var(--bg-deep);
+      color: var(--text-primary); min-height: 100vh; -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .logo-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent); box-shadow: 0 0 8px var(--accent);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+    .refresh-btn {
+      font-size:14px; background:var(--bg-card); border:1px solid var(--border-standard);
+      border-radius:var(--radius-md); color:var(--text-tertiary); padding:4px 10px;
+      cursor:pointer; transition:all 0.15s; line-height:1;
+    }
+    .refresh-btn:hover { color:var(--accent); border-color:var(--accent); }
+
+    .date-select {
+      appearance:none; -webkit-appearance:none;
+      background:var(--bg-elevated); border:1px solid var(--border-standard);
+      border-radius:var(--radius-md); color:var(--text-secondary);
+      font-family:var(--font-mono); font-size:13px; font-weight:510;
+      padding:6px 28px 6px 10px; cursor:pointer;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%238a8f98'/%3E%3C/svg%3E");
+      background-repeat:no-repeat; background-position:right 8px center; outline:none;
+    }
+    .date-select:hover { border-color:var(--text-tertiary); }
+
+    .main { max-width:1280px; margin:0 auto; padding:24px; }
+
+    .stats-row {
+      display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:24px;
+    }
+    @media (max-width:768px) { .stats-row { grid-template-columns:repeat(2,1fr); } }
+    .stat-card {
+      background:var(--bg-card); border:1px solid var(--border-subtle);
+      border-radius:var(--radius-lg); padding:16px; text-align:center;
+    }
+    .stat-label { font-size:11px; font-weight:400; color:var(--text-tertiary); margin-bottom:6px; }
+    .stat-value { font-size:32px; font-weight:600; letter-spacing:-0.704px; line-height:1; }
+    .stat-value.urgent { color:var(--red); }
+    .stat-value.accent { color:var(--accent); }
+    .stat-value.orange { color:var(--orange); }
+
+    .dashboard-grid { display:flex; flex-direction:column; gap:16px; }
+
+    .section {
+      background:var(--bg-card); border:1px solid var(--border-subtle);
+      border-radius:var(--radius-xl); overflow:hidden;
+    }
+    .section-full { grid-column:1/-1; }
+    .section-header {
+      display:flex; align-items:center; gap:8px;
+      padding:14px 20px; border-bottom:1px solid var(--border-subtle);
+    }
+    .section-icon { font-size:14px; }
+    .section-title { font-size:14px; font-weight:590; color:var(--text-primary); }
+    .section-count {
+      font-size:11px; font-weight:510; color:var(--text-tertiary);
+      background:var(--bg-elevated); padding:2px 8px; border-radius:9999px;
+    }
+
+    /* ── AI 深度分析（日報） ── */
+    .ai-daily-section {
+      background:var(--bg-surface); border:1px solid var(--border-subtle);
+      border-radius:14px; margin-bottom:16px; overflow:hidden;
+    }
+    .ai-daily-section .section-header { padding:14px 20px; }
+    .ai-daily-badge {
+      margin-left:auto; font-size:10px; font-weight:700; padding:2px 8px;
+      border-radius:9999px; background:var(--bg-elevated); color:var(--text-tertiary);
+    }
+    .ai-daily-badge.on { background:var(--orange-bg); color:var(--orange); }
+    .ai-daily-model { font-size:11px; color:var(--text-muted); }
+    .ai-daily-body { padding:14px 20px; display:flex; flex-direction:column; gap:10px; }
+    .ai-daily-posture { font-size:15px; font-weight:700; color:var(--text-primary); }
+    .ai-daily-brief { font-size:13px; line-height:1.6; color:var(--text-secondary); }
+    .ai-daily-line { font-size:12px; line-height:1.7; color:var(--text-secondary); }
+    .ai-daily-cols { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .ai-daily-cols h4 { font-size:13px; font-weight:590; color:var(--text-primary); margin-bottom:6px; }
+    .ai-daily-cols ul { padding-left:16px; display:flex; flex-direction:column; gap:4px; }
+    .ai-daily-cols li { font-size:12px; line-height:1.6; color:var(--text-secondary); }
+
+    .threat-row {
+      display:flex; align-items:flex-start; gap:10px;
+      padding:12px 20px; border-bottom:1px solid var(--border-subtle);
+      cursor:pointer; transition:background 0.1s;
+    }
+    .threat-row:last-child { border-bottom:none; }
+    .threat-row:hover { background:var(--bg-hover); }
+    .threat-priority {
+      width:6px; min-width:6px; height:6px; border-radius:50%; margin-top:7px;
+    }
+    .threat-priority.urgent { background:var(--red); }
+    .threat-priority.tw { background:var(--accent); }
+    .threat-priority.high { background:var(--orange); }
+    .threat-priority.normal { background:var(--text-muted); }
+    .threat-content { flex:1; min-width:0; }
+    .threat-title { font-size:14px; font-weight:400; color:var(--text-secondary); line-height:1.5; margin-bottom:4px; word-break:break-word; overflow-wrap:break-word; }
+    .threat-title a { word-break:break-word; overflow-wrap:break-word; }
+.threat-original { font-size:12px; color:var(--text-muted); line-height:1.5; margin-bottom:4px; word-break:break-word; overflow-wrap:break-word; }
+    .threat-tags { display:flex; gap:4px; flex-wrap:wrap; }
+    .tag {
+      font-size:10px; font-weight:510; padding:1px 6px; border-radius:4px;
+      border:1px solid var(--border-standard);
+    }
+    .tag-cisa { color:var(--red); border-color:rgba(251,113,133,0.25); }
+    .tag-cve { color:var(--orange); border-color:rgba(251,146,60,0.25); }
+    .tag-tw { color:var(--accent); border-color:rgba(113,112,255,0.25); }
+    .tag-source { color:var(--text-muted); }
+    .tag-date { background:rgba(56,189,248,0.12); color:#38bdf8; border-color:rgba(56,189,248,0.25); }
+ .tag-cvss { background:rgba(251,113,133,0.14); color:var(--red); border-color:rgba(251,113,133,0.35); font-weight:700; }
+
+    .empty-state { padding:32px; text-align:center; color:var(--text-tertiary); font-size:13px; }
+
+    .summary-section {
+      background:var(--bg-card); border:1px solid var(--border-subtle);
+      border-radius:var(--radius-xl); margin-top:16px; overflow:hidden;
+    }
+    .summary-body { display:flex; gap:24px; padding:20px; flex-wrap:wrap; }
+    .summary-col { flex:1; min-width:200px; }
+    .summary-col h4 { font-size:13px; font-weight:590; color:var(--text-primary); margin-bottom:12px; }
+    .summary-stat {
+      display:flex; justify-content:space-between; padding:6px 0;
+      border-bottom:1px solid var(--border-subtle); font-size:13px;
+    }
+    .summary-stat-label { color:var(--text-tertiary); }
+    .summary-stat-value { color:var(--text-primary); font-weight:510; }
+
+    .remediation-list { list-style:none; }
+    .remediation-item {
+      display:flex; gap:8px; align-items:flex-start; padding:8px 0;
+      border-bottom:1px solid var(--border-subtle); font-size:13px;
+    }
+    .remediation-item:last-child { border-bottom:none; }
+    .remediation-priority { font-size:14px; line-height:1.4; }
+    .remediation-priority.urgent { color:var(--red); }
+    .remediation-priority.high { color:var(--orange); }
+    .remediation-text { color:var(--text-secondary); }
+    .remediation-deadline { font-size:11px; color:var(--text-muted); font-family:var(--font-mono); }
+
+    .footer {
+      max-width:1280px; margin:32px auto 0;
+      padding:16px 24px; border-top:1px solid var(--border-subtle);
+      display:flex; justify-content:space-between;
+    }
+    .footer-text { font-size:12px; color:var(--text-muted); }
+    .footer-dot { display:flex; align-items:center; gap:8px; }
+    .footer-dot-circle {
+      width:6px; height:6px; border-radius:50%; background:var(--green);
+      animation:pulse 2s infinite;
+    }
+    ::-webkit-scrollbar { width:6px; }
+    ::-webkit-scrollbar-track { background:var(--bg-deep); }
+    ::-webkit-scrollbar-thumb { background:var(--border-subtle); border-radius:3px; }
+  </style>
+<script src="/static/admin-auth.js"></script>
+  <script src="/static/header.js"></script>
+</head>
+<body>
+
+<div class="header">
+    <div class="header-inner">
+      <a href="/" class="header-home" data-short="SOC">
+        <div class="logo-dot"></div>
+        <span class="header-title">SOC 中心</span>
+      </a>
+      <nav class="header-nav" id="header-nav">
+        <a href="/" class="nav-link">首頁</a>
+        <a href="/daily" class="nav-link active" aria-current="page">情資監控</a>
+        <a href="/service" class="nav-link">服務監控</a>
+        <a href="/assets" class="nav-link">資產檢測</a>
+        <a href="/trend" class="nav-link">趨勢分析</a>
+        <a href="/twse" class="nav-link">證券重訊</a>
+        <a href="/incidents" class="nav-link">事件管理</a>
+        <a href="/admin" class="nav-link">⚙️ 後台</a>
+      </nav>
+    </div>
+  </div>
+
+  <main class="main">
+    <!-- 日期選擇與強制更新 -->
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:20px;flex-wrap:wrap;">
+      <button class="refresh-btn" onclick="forceRefresh()" title="強制重新抓取">🔄 重新抓取</button>
+      <select class="date-select" id="dateSelect" aria-label="選擇日期" onchange="onDateChange(this.value)">
+        <option value="">載入中...</option>
+      </select>
+    </div>
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-label">🔴 CISA</div><div class="stat-value urgent" id="statCisa">-</div></div>
+      <div class="stat-card"><div class="stat-label">🇹🇼 台灣威脅</div><div class="stat-value accent" id="statTw">-</div></div>
+      <div class="stat-card"><div class="stat-label">高優先級漏洞</div><div class="stat-value orange" id="statHigh">-</div></div>
+      <div class="stat-card"><div class="stat-label">總計情資</div><div class="stat-value" style="color:var(--text-primary)" id="statTotal">-</div></div>
+    </div>
+    <div class="ai-daily-section" id="aiDailySection" style="display:none"></div>
+    <div class="dashboard-grid" id="dashboardGrid"></div>
+    <div class="summary-section" id="summarySection" style="display:none"></div>
+  </main>
+
+  <footer class="footer">
+    <span class="footer-text">SOC 監控中心 · 資安情資 + 服務監控</span>
+    <div class="footer-dot"><div class="footer-dot-circle"></div><span class="footer-text">系統監控中</span></div>
+  </footer>
+
+<script>
+let _currentData = null;
+
+async function load() {
+  try {
+    const datesRes = await fetch('/api/dates');
+    const dates = await datesRes.json();
+    populateDateSelect(dates);
+    const res = await fetch('/api/today');
+    _currentData = await res.json();
+    render(_currentData);
+    document.getElementById('dateSelect').value = _currentData.date;
+  } catch (e) {
+    document.getElementById('dateSelect').innerHTML = '<option>⚠ 無法連線</option>';
+  }
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+function populateDateSelect(dates) {
+  const sel = document.getElementById('dateSelect');
+  if (!dates || dates.length === 0) { sel.innerHTML = '<option>尚無歷史資料</option>'; return; }
+  sel.innerHTML = dates.map(d => `<option value="${d}">${d}</option>`).join('');
+}
+async function onDateChange(dateStr) {
+  if (!dateStr) return;
+  try {
+    const res = await fetch(`/api/date/${dateStr}`);
+    if (!res.ok) throw new Error('not found');
+    _currentData = await res.json();
+    render(_currentData);
+    document.getElementById('dateSelect').value = _currentData.date;
+  } catch (e) {
+    alert(`無法載入 ${dateStr}`);
+    load();
+  }
+}
+async function forceRefresh() {
+  const sel = document.getElementById('dateSelect');
+  sel.innerHTML = '<option>更新中...</option>';
+  try {
+    const res = await fetch('/api/today/force');
+    _currentData = await res.json();
+    render(_currentData);  // 馬上顯示快取
+    const datesRes = await fetch('/api/dates');
+    populateDateSelect(await datesRes.json());
+    sel.value = _currentData.date;
+  } catch (e) { sel.innerHTML = '<option>⚠ 更新失敗</option>'; }
+}
+function tagClass(t) {
+  if (t === 'CISA') return 'tag-cisa';
+  if (t.startsWith('CVE-')) return 'tag-cve';
+  if (t === '台灣') return 'tag-tw';
+  return 'tag-source';
+}
+function threatRow(item, prioClass) {
+  const escAttr = (window.UI && UI.escapeHtml) ? UI.escapeHtml : escapeHtml;
+  const safeU = (window.UI && UI.safeUrl)
+    ? UI.safeUrl
+    : function(x) { const s = String(x == null ? '' : x).trim(); return /^https?:\/\//i.test(s) ? s : ''; };
+  const u = safeU(item.url);
+  const tags = (item.tags || []).map(t => '<span class="tag ' + tagClass(t) + '">' + escapeHtml(t) + '</span>').join('');
+  const zhTitle = (item.title_zh && item.title_zh !== item.title) ? String(item.title_zh) : '';
+  const searchText = escAttr(((item.title || '') + ' ' + zhTitle + ' ' + (item.tags||[]).join(' ')).toLowerCase());
+  const dateBadge = item._date ? `<span class="tag tag-date">📅 ${escapeHtml(item._date)}</span>` : '';
+  const cvssBadge = (item.cvss_score != null)
+    ? `<span class="tag tag-cvss" title="CVSS 分數（門檻可於後台調整）">CVSS ${Number(item.cvss_score).toFixed(1)}</span>`
+    : '';
+  const clickUrl = u ? u.replace(/[\\']/g, c => c === "'" ? '%27' : '%5C') : '';
+  const mainTitle = zhTitle || item.title;
+  const titleHtml = u
+    ? `<a href="${escAttr(u)}" target="_blank">${escapeHtml(mainTitle)}</a>`
+    : escapeHtml(mainTitle);
+  const originalHtml = zhTitle
+    ? `<div class="threat-original">${escapeHtml(item.title)}</div>`
+    : '';
+  return `<div class="threat-row"${u ? ` onclick="window.open('${clickUrl}','_blank')"` : ''} data-search="${searchText}">
+    <div class="threat-priority ${prioClass}"></div>
+    <div class="threat-content">
+      <div class="threat-title">${titleHtml} ${dateBadge}</div>
+      ${originalHtml}
+      <div class="threat-tags">${cvssBadge}${tags}<span class="tag tag-source">${escapeHtml(item.source || '')}</span></div>
+    </div>
+  </div>`;
+}
+function renderSection(icon, title, items, prioClass, count, isSearch) {
+  if (!items || items.length === 0) {
+    const emptyText = isSearch ? '無符合項目' : '今日無相關資訊';
+    return `<div class="section"><div class="section-header"><span class="section-icon">${icon}</span><span class="section-title">${title}</span><span class="section-count">0</span></div><div class="empty-state">${emptyText}</div></div>`;
+  }
+  return `<div class="section${count ? ' section-full' : ''}"><div class="section-header"><span class="section-icon">${icon}</span><span class="section-title">${title}</span><span class="section-count">${items.length}</span></div>${items.map(i => threatRow(i, prioClass)).join('')}</div>`;
+}
+function renderAIDaily(data, isSearch) {
+  const box = document.getElementById('aiDailySection');
+  const a = data.analysis || {};
+  if (isSearch || !a.ai_powered) {
+    box.style.display = 'none';
+    box.innerHTML = '';
+    return;
+  }
+  const list = (arr) => (arr || []).map(x => `<li>${escapeHtml(x)}</li>`).join('');
+  box.style.display = 'block';
+  box.innerHTML = `<div class="section-header">
+      <span class="section-icon">🤖</span>
+      <span class="section-title">AI 深度分析</span>
+      <span class="ai-daily-badge on">AI</span>
+      <span class="ai-daily-model">${escapeHtml(a.model || '')}</span>
+    </div>
+    <div class="ai-daily-body">
+      <div class="ai-daily-posture">${escapeHtml(a.posture || '今日情資態勢')}</div>
+      ${a.posture_detail ? `<div class="ai-daily-brief">${escapeHtml(a.posture_detail)}</div>` : ''}
+      ${a.executive_brief ? `<div class="ai-daily-brief"><strong>總結：</strong>${escapeHtml(a.executive_brief)}</div>` : ''}
+      ${a.attack_trends ? `<div class="ai-daily-line"><strong>攻擊趨勢：</strong>${escapeHtml(a.attack_trends)}</div>` : ''}
+      ${a.impact_analysis ? `<div class="ai-daily-line"><strong>對台灣上市櫃公司的影響：</strong>${escapeHtml(a.impact_analysis)}</div>` : ''}
+      <div class="ai-daily-cols">
+        <div>
+          <h4>關鍵風險</h4>
+          <ul>${list(a.key_risks) || '<li>無</li>'}</ul>
+        </div>
+        <div>
+          <h4>建議行動</h4>
+          <ul>${list(a.recommendations) || '<li>無</li>'}</ul>
+        </div>
+      </div>
+    </div>`;
+}
+function render(data, isSearch) {
+  const s = data.stats || {};
+  document.getElementById('statCisa').textContent = s.cisa_count || 0;
+  document.getElementById('statTw').textContent = s.tw_count || 0;
+  document.getElementById('statHigh').textContent = s.high_count || 0;
+  document.getElementById('statTotal').textContent = data.total || 0;
+  renderAIDaily(data, isSearch);
+  const grid = document.getElementById('dashboardGrid');
+  grid.innerHTML =
+    renderSection('🔴', 'CISA 緊急警告', data.cisa_urgent, 'urgent', false, isSearch)
+    + renderSection('🇹🇼', '台灣資安威脅', data.taiwan_threats, 'tw', false, isSearch)
+    + renderSection('🟠', '高優先級漏洞', data.high_priority, 'high', true, isSearch);
+  document.getElementById('summarySection').style.display = isSearch ? 'none' : 'block';
+  if (!isSearch) {
+    const rems = (data.remediations || []).map(r => `<li class="remediation-item"><div class="remediation-priority ${r.priority}">${r.priority === 'urgent' ? '⚠' : '⚡'}</div><div><div class="remediation-text">${escapeHtml(r.text)}</div><div class="remediation-deadline">期限：${escapeHtml(r.deadline)}</div></div></li>`).join('');
+    document.getElementById('summarySection').innerHTML = `<div class="section-header"><span class="section-icon">📊</span><span class="section-title">整體摘要與修補建議</span></div><div class="summary-body"><div class="summary-col"><h4>威脅分析</h4><div class="summary-stat"><span class="summary-stat-label">CISA 相關警告</span><span class="summary-stat-value">${s.cisa_count || 0} 筆</span></div><div class="summary-stat"><span class="summary-stat-label">台灣相關威脅</span><span class="summary-stat-value">${s.tw_count || 0} 筆</span></div><div class="summary-stat"><span class="summary-stat-label">漏洞相關</span><span class="summary-stat-value">${s.vuln_count || 0} 筆</span></div><div class="summary-stat"><span class="summary-stat-label">勒索軟體</span><span class="summary-stat-value">${s.ransomware_count || 0} 筆</span></div></div><div class="summary-col"><h4>修補建議</h4><ul class="remediation-list">${rems || '<li class="remediation-text">目前無需優先處理項目</li>'}</ul></div></div>`;
+  }
+}
+load();
+</script>
+<script src="/static/ui.js"></script>
+</body>
+</html>

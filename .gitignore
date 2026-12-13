@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 執行期資料（首次啟動會自動建立）
+data/
+config/
+backups/
+monitored_sites.ini
+server.log
+server.log.*
+
+# 編輯器／系統
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

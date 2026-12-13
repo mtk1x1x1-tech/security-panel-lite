@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>趨勢分析</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: var(--font-sans); background: var(--bg-deep);
+      color: var(--text-primary); min-height: 100vh; -webkit-font-smoothing: antialiased;
+    }
+
+    .logo-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent); box-shadow: 0 0 8px var(--accent);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    .date-select {
+      appearance: none; -webkit-appearance: none;
+      background: var(--bg-elevated); border: 1px solid var(--border-standard);
+      border-radius: var(--radius-md); color: var(--text-secondary);
+      font-family: var(--font-mono); font-size: 13px; font-weight: 510;
+      padding: 6px 28px 6px 10px; cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%238a8f98'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 8px center; outline: none;
+    }
+    .date-select:hover { border-color: var(--text-tertiary); }
+
+    .main { max-width: 1280px; margin: 0 auto; padding: 24px; }
+
+    .btn {
+      font-size: 12px; font-weight: 510; font-family: var(--font-sans);
+      background: var(--accent-bg); color: var(--accent);
+      border: 1px solid rgba(113,112,255,0.2); border-radius: var(--radius-md);
+      padding: 5px 12px; cursor: pointer; transition: all 0.15s;
+    }
+    .btn:hover { background: rgba(113,112,255,0.25); }
+
+    /* Executive Summary */
+    .exec-summary {
+      background: var(--bg-card); border: 1px solid var(--border-standard);
+      border-radius: var(--radius-xl); padding: 28px; margin-bottom: 24px;
+    }
+    .exec-summary h2 {
+      font-size: 20px; font-weight: 590; color: var(--text-primary); margin-bottom: 6px;
+    }
+    .exec-period {
+      font-size: 13px; color: var(--text-tertiary); font-family: var(--font-mono);
+      margin-bottom: 20px;
+    }
+    .exec-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+    }
+    @media (max-width: 768px) { .exec-grid { grid-template-columns: repeat(2, 1fr); } }
+    .exec-metric { text-align: center; }
+    .exec-metric-value { font-size: 36px; font-weight: 600; letter-spacing: -0.8px; line-height: 1; }
+    .exec-metric-value.urgent { color: var(--red); }
+    .exec-metric-value.tw { color: var(--accent); }
+    .exec-metric-value.high { color: var(--orange); }
+    .exec-metric-value.total { color: var(--text-primary); }
+    .exec-metric-label { font-size: 11px; font-weight: 400; color: var(--text-tertiary); margin-top: 6px; }
+
+    .exec-brief {
+      margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-subtle);
+      font-size: 14px; color: var(--text-secondary); line-height: 1.8;
+    }
+    .exec-brief strong { color: var(--red); }
+
+    /* Section */
+    .section {
+      background: var(--bg-card); border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl); overflow: hidden; margin-bottom: 16px;
+    }
+    .section-header {
+      display: flex; align-items: center; gap: 8px;
+      padding: 14px 20px; border-bottom: 1px solid var(--border-subtle);
+    }
+    .section-title { font-size: 14px; font-weight: 590; color: var(--text-primary); }
+    .section-count {
+      font-size: 11px; font-weight: 510; color: var(--text-tertiary);
+      background: var(--bg-elevated); padding: 2px 8px; border-radius: 9999px;
+    }
+
+    .threat-item {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 12px 20px; border-bottom: 1px solid var(--border-subtle);
+    }
+    .threat-item:last-child { border-bottom: none; }
+    .threat-dot {
+      width: 6px; min-width: 6px; height: 6px; border-radius: 50%; margin-top: 7px;
+    }
+    .threat-dot.urgent { background: var(--red); }
+    .threat-dot.high { background: var(--orange); }
+    .threat-text { font-size: 14px; font-weight: 400; color: var(--text-secondary); line-height: 1.5; }
+
+    .trend-chart {
+      display: flex; align-items: flex-end; gap: 4px; height: 80px; padding: 0 20px;
+    }
+    .trend-bar {
+      flex: 1; border-radius: 3px 3px 0 0;
+      background: var(--accent); opacity: 0.6; min-height: 4px;
+    }
+    .trend-label { font-size: 10px; color: var(--text-muted); text-align: center; padding: 6px 0 14px; }
+
+    .cve-tag {
+      font-size: 11px; font-weight: 510; font-family: var(--font-mono);
+      padding: 2px 8px; border-radius: 9999px;
+      background: var(--orange-bg); color: var(--orange);
+      border: 1px solid rgba(251,146,60,0.15);
+      display: inline-block; margin: 2px;
+    }
+
+    .empty-state { padding: 32px; text-align: center; color: var(--text-tertiary); font-size: 13px; }
+
+    .footer {
+      max-width: 1280px; margin: 32px auto 0;
+      padding: 16px 24px; border-top: 1px solid var(--border-subtle);
+      display: flex; justify-content: space-between;
+    }
+    .footer-text { font-size: 12px; color: var(--text-muted); }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-deep); }
+    ::-webkit-scrollbar-thumb { background: var(--border-subtle); border-radius: 3px; }
+  </style>
+<link rel="stylesheet" href="/static/design-tokens.css">
+<link rel="stylesheet" href="/static/ui-components.css">
+<script src="/static/admin-auth.js"></script>
+  <script src="/static/header.js"></script>
+</head>
+<body>
+  <div class="header">
+    <div class="header-inner">
+      <a href="/" class="header-home" data-short="SOC">
+        <div class="logo-dot"></div>
+        <span class="header-title">SOC 中心</span>
+      </a>
+      <nav class="header-nav" id="header-nav">
+        <a href="/" class="nav-link">首頁</a>
+        <a href="/daily" class="nav-link">情資監控</a>
+        <a href="/service" class="nav-link">服務監控</a>
+        <a href="/assets" class="nav-link">資產檢測</a>
+        <a href="/trend" class="nav-link active" aria-current="page">趨勢分析</a>
+        <a href="/twse" class="nav-link">證券重訊</a>
+        <a href="/incidents" class="nav-link">事件管理</a>
+        <a href="/admin" class="nav-link">⚙️ 後台</a>
+      </nav>
+    </div>
+  </div>
+
+  <main class="main" id="content">
+    <!-- 分頁切換 -->
+    <style>
+      .tab-bar { display:flex; gap:4px; margin-bottom:16px; background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:var(--radius-lg); padding:3px; width:fit-content; }
+      .tab-btn { font-size:13px; font-weight:510; padding:6px 18px; border:none; border-radius:var(--radius-md); cursor:pointer; background:transparent; color:var(--text-tertiary); font-family:var(--font-sans); transition:all 0.15s; }
+      .tab-btn:hover { color:var(--text-primary); background:var(--bg-hover); }
+      .tab-btn.active { background:var(--accent-bg); color:var(--accent); }
+      .tab-content { display:none; }
+      .tab-content.active { display:block; }
+      /* 控制列（週／月切換）沿用同一套顯示邏輯，但維持橫向排列 */
+      .tab-content.controls { gap:8px; align-items:center; margin-bottom:16px; flex-wrap:wrap; }
+      .tab-content.controls.active { display:flex; }
+    </style>
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="weekly" onclick="switchTab('weekly')">📋 週報</button>
+      <button class="tab-btn" data-tab="monthly" onclick="switchTab('monthly')">📅 月報</button>
+    </div>
+
+    <!-- 週報控制列 -->
+    <div id="weekly-controls" class="tab-content controls active">
+      <select class="date-select" id="weekSelect" aria-label="選擇週次" onchange="onWeekChange(this.value)">
+        <option>載入中...</option>
+      </select>
+      <button class="btn" onclick="forceRefresh()">🔄 更新週報</button>
+    </div>
+
+    <!-- 月報控制列 -->
+    <div id="monthly-controls" class="tab-content controls">
+      <select class="date-select" id="monthSelect" aria-label="選擇月份" onchange="onMonthChange(this.value)">
+        <option>載入中...</option>
+      </select>
+      <button class="btn" onclick="forceMonthlyRefresh()">🔄 更新月報</button>
+    </div>
+
+    <!-- 情資趨勢圖 -->
+    <div class="section">
+      <div class="section-header">
+        <span class="section-title">📈 情資趨勢 (近 30 天)</span>
+        <span class="section-count" id="trend-count"></span>
+      </div>
+      <div style="padding:16px;height:260px;">
+        <canvas id="trendChart"></canvas>
+      </div>
+      <div class="threat-item" style="border-top:1px solid var(--border-subtle);">
+        <span style="font-size:12px;color:var(--text-muted);" id="trend-status"></span>
+      </div>
+    </div>
+
+    <div class="section" id="weekly-report-section">
+      <div class="section-header"><span class="section-title">載入中...</span></div>
+      <div class="empty-state">正在載入資料…</div>
+    </div>
+
+    <div class="section" id="monthly-report-section" style="display:none;">
+      <div class="section-header"><span class="section-title">載入中...</span></div>
+      <div class="empty-state">正在載入月報資料…</div>
+    </div>
+
+  </main>
+
+  <footer class="footer">
+    <span class="footer-text">資安情資監控系統 · 趨勢分析</span>
+    <span class="footer-text" id="genTime"></span>
+  </footer>
+
+<script>
+function escapeHtml(t) { return String(t).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] || c; }); }
+
+function syncCardTitles(cards, currentId) {
+  if (!cards) return;
+  // 更新目前頁面的抬頭（保留 emoji）
+  var myCard = cards.find(function(c){ return c.id === currentId; });
+  var titleEl = document.getElementById('page-title');
+  if (titleEl && myCard && myCard.title) {
+    var icon = titleEl.textContent.trim()[0] || '📊';
+    titleEl.textContent = icon + ' ' + myCard.title;
+  }
+}
+
+var _weeklyGenerating = false;  // 防止重複觸發背景生成（同月報 _monthlyGenerating 模式）
+
+async function load() {
+  try {
+    const datesRes = await fetch('/api/weekly/dates');
+    const dates = await datesRes.json();
+    populateDates(dates);
+  } catch (e) {
+    document.getElementById('weekSelect').innerHTML = '<option>⚠ 載入失敗</option>';
+  }
+
+  try {
+    const res = await fetch('/api/weekly/latest');
+    const data = await res.json();
+    if (data.status === 'not_found') {
+      // 本週尚未產生 → 顯示提示並背景生成（不阻塞頁面、含進度條）
+      renderWeeklyEmpty(data.message);
+      if (!_weeklyGenerating) forceRefresh();
+    } else {
+      render(data);
+      const sel = document.getElementById('weekSelect');
+      if (sel && data.week_id) sel.value = data.week_id;
+    }
+  } catch (e) {
+    const el = document.getElementById('weekly-report-section');
+    if (el) el.outerHTML = '<div class="section"><div class="empty-state">⚠️ 週報載入失敗：' + e.message + '</div></div>';
+  }
+}
+
+function renderWeeklyEmpty(message) {
+  const el = document.getElementById('weekly-report-section');
+  if (!el) return;
+  el.innerHTML = '<div class="empty-state">📋 ' + (message || '本週尚未產生週報，正在背景生成中…') + '</div>';
+}
+
+function populateDates(dates) {
+  const sel = document.getElementById('weekSelect');
+  if (!dates || dates.length === 0) {
+    sel.innerHTML = '<option>尚無週報</option>';
+    return;
+  }
+  sel.innerHTML = dates.map(d => `<option value="${d}">${d}</option>`).join('');
+}
+
+async function onWeekChange(weekId) {
+  if (!weekId) return;
+  try {
+    const res = await fetch(`/api/weekly/${weekId}`);
+    if (!res.ok) throw new Error('not found');
+    const data = await res.json();
+    render(data);
+  } catch (e) {
+    alert(`無法載入週報 ${weekId}`);
+    load();
+  }
+}
+
+async function forceRefresh() {
+  if (_weeklyGenerating) return;
+  _weeklyGenerating = true;
+  const sel = document.getElementById('weekSelect');
+  sel.innerHTML = '<option>更新中...</option>';
+  showProgress();
+  try {
+    const res = await fetch('/api/weekly/force');
+    const data = await res.json();
+    if (data.status === 'started') {
+      await waitForCompletion();
+    }
+    hideProgress();
+    const datesRes = await fetch('/api/weekly/dates');
+    const dates = await datesRes.json();
+    populateDates(dates);
+    const latestRes = await fetch('/api/weekly/latest');
+    const latest = await latestRes.json();
+    if (latest.status === 'not_found') {
+      renderWeeklyEmpty(latest.message);
+    } else {
+      render(latest);
+      document.getElementById('weekSelect').value = latest.week_id;
+    }
+  } catch (e) {
+    hideProgress();
+    load();
+  } finally {
+    _weeklyGenerating = false;
+  }
+}
+
+async function forceMonthlyRefresh() {
+  if (_monthlyGenerating) return;
+  var sel = document.getElementById('monthSelect');
+  var month = sel.value;
+  if (!month) return;
+  _monthlyGenerating = true;
+  sel.innerHTML = '<option>更新中...</option>';
+  showProgress();
+  try {
+    var r = await fetch('/api/monthly?mode=force&month=' + month);
+    var data = await r.json();
+    if (data.status === 'started') {
+      await waitForCompletion();
+    }
+    hideProgress();
+    var datesRes = await fetch('/api/monthly?mode=dates');
+    var dates = await datesRes.json();
+    populateMonths(dates);
+    var latestRes = await fetch('/api/monthly?month=' + month);
+    var latest = await latestRes.json();
+    renderMonthly(latest);
+    document.getElementById('monthSelect').value = latest.month || month;
+  } catch (e) {
+    hideProgress();
+    loadMonthly(month);
+  } finally {
+    _monthlyGenerating = false;
+  }
+}
+
+function waitForCompletion() {
+  return new Promise(function(resolve) {
+    var timer = setInterval(async function() {
+      try {
+        var r = await fetch('/api/progress');
+        var p = await r.json();
+        if (p.status === 'done' || p.status === 'idle') {
+          clearInterval(timer);
+          resolve();
+        }
+      } catch(e) {}
+    }, 1500);
+  });
+}
+
+var _progressTimer = null;
+function showProgress() {
+  var container = document.getElementById('weekly-report-section');
+  container.innerHTML = '<div class="exec-summary" style="text-align:center;padding:40px 28px;">'
+    + '<div style="font-size:24px;margin-bottom:12px;">🔄</div>'
+    + '<div style="font-size:16px;font-weight:510;color:var(--text-primary);margin-bottom:8px;">AI 分析執行中，請稍候...</div>'
+    + '<div style="background:var(--bg-elevated);border-radius:9999px;height:6px;max-width:400px;margin:16px auto;overflow:hidden;">'
+    + '<div id="progress-bar" style="width:0%;height:100%;background:var(--accent);border-radius:9999px;transition:width 0.3s;"></div>'
+    + '</div>'
+    + '<div id="progress-step" style="font-size:13px;color:var(--text-tertiary);">初始化中...</div>'
+    + '</div>';
+  _progressTimer = setInterval(pollProgress, 1500);
+}
+function hideProgress() {
+  if (_progressTimer) { clearInterval(_progressTimer); _progressTimer = null; }
+}
+async function pollProgress() {
+  try {
+    var r = await fetch('/api/progress');
+    var p = await r.json();
+    var bar = document.getElementById('progress-bar');
+    var step = document.getElementById('progress-step');
+    if (bar) bar.style.width = p.percent + '%';
+    if (step) step.textContent = (p.step || '處理中...') + (p.detail ? ' — ' + p.detail : '');
+  } catch(e) {}
+}
+
+  /* 🎯 APT 群組動態面板（週報/月報共用；apt_summary 由後端彙總每日 APT 快照） */
+  function aptPanel(apt, label) {
+    if (!apt || !apt.total) return '';
+    var groups = (apt.apt_top || []).map(function(g) {
+      return '<span style="display:inline-block;font:600 12px/1.5 var(--font-mono);padding:3px 10px;border-radius:9999px;background:rgba(34,211,238,.12);color:var(--cyan);">' + escapeHtml(g.name) + ' × ' + g.count + '</span>';
+    }).join(' ');
+    var tactics = (apt.tactic_top || []).map(function(t) {
+      return '<span style="display:inline-block;font:500 12px/1.5 var(--font-mono);padding:3px 10px;border-radius:9999px;background:var(--bg-elevated);color:var(--text-tertiary);">' + escapeHtml(t.name) + ' × ' + t.count + '</span>';
+    }).join(' ');
+    return '<div class="section">'
+      + '<div class="section-header"><span class="section-title">🎯 ' + escapeHtml(label) + '</span><span class="section-count">' + apt.total + ' 筆情資</span></div>'
+      + '<div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">'
+      + (groups ? '<div style="display:flex;flex-wrap:wrap;gap:6px;">' + groups + '</div>' : '<div style="font-size:12px;color:var(--text-muted);">本期快照未識別出特定 APT 群組</div>')
+      + (tactics ? '<div style="display:flex;flex-wrap:wrap;gap:6px;">' + tactics + '</div>' : '')
+      + '</div></div>';
+  }
+
+function render(w) {
+  const s = w.summary;
+  const a = w.analysis || {};
+  const aiBadge = a.ai_powered ? '<span style="font-size:11px;color:var(--accent);margin-left:8px;">🤖 AI 分析</span>' : '<span style="font-size:11px;color:var(--text-muted);margin-left:8px;">📐 規則引擎</span>';
+
+  // helper: 安全取字串（可能是物件或純字串）
+  const toStr = (v) => typeof v === 'string' ? v : JSON.stringify(v || '');
+  const toDot = (dot) => {
+    if (!dot) return 'high';
+    if (typeof dot === 'string') return dot;
+    if (dot.priority) {
+      const p = dot.priority.toLowerCase();
+      if (p.includes('緊急') || p.includes('urgent') || p.includes('critical')) return 'urgent';
+      if (p.includes('high') || p.includes('高')) return 'high';
+    }
+    return 'high';
+  };
+
+  // 背景處理中提示
+  const enrichingBanner = w.stats && w.stats.enriching
+    ? `<div style="background:rgba(113,112,255,0.12);border:1px solid rgba(113,112,255,0.25);border-radius:8px;padding:10px 16px;margin-bottom:16px;font-size:13px;color:var(--accent);display:flex;align-items:center;gap:8px;">
+        <span style="font-size:16px;">🔄</span>
+        <span>CVSS/VT 評分背景處理中，約 2-3 分鐘後請<strong onclick="location.reload()" style="cursor:pointer;text-decoration:underline;">重新整理</strong>頁面以獲得完整分數</span>
+       </div>`
+    : '';
+
+  // 只替換週報區塊，保留趨勢圖
+  const container = document.getElementById('weekly-report-section');
+  if (!container) return;
+  
+  container.outerHTML = '<div id="weekly-report-section">'
+    + `
+    <!-- Executive Summary -->
+    ${enrichingBanner}
+    <div class="exec-summary">
+      <h2>📋 高階管理層摘要${aiBadge}</h2>
+      <div class="exec-period">📅 ${w.period} · 產生時間：${w.generated_at}${a.model ? ' · 模型：'+a.model : ''}</div>
+      <div class="exec-brief" style="margin-bottom:14px;font-size:15px;font-weight:510;">
+        ${toStr(a.executive_brief) || toStr(w.period + ' 共監控 ' + s.total_items + ' 筆情資')}
+      </div>
+      <div class="exec-grid">
+        <div class="exec-metric">
+          <div class="exec-metric-value urgent">${s.cisa_urgent}</div>
+          <div class="exec-metric-label">CISA 緊急警告</div>
+        </div>
+        <div class="exec-metric">
+          <div class="exec-metric-value tw">${s.taiwan_threats}</div>
+          <div class="exec-metric-label">台灣資安威脅</div>
+        </div>
+        <div class="exec-metric">
+          <div class="exec-metric-value high">${s.high_priority}</div>
+          <div class="exec-metric-label">高優先級漏洞</div>
+        </div>
+        <div class="exec-metric">
+          <div class="exec-metric-value total">${s.total_items}</div>
+          <div class="exec-metric-label">本週情資總數</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 威脅態勢 -->
+    ${a.posture ? `
+    <div class="section">
+      <div class="section-header"><span class="section-title">🚨 威脅態勢評估</span></div>
+      <div class="exec-brief" style="padding:14px 20px;font-size:15px;font-weight:510;">
+        <span style="font-size:20px;margin-right:10px;">${a.posture}</span>${toStr(a.posture_detail)}
+      </div>
+    </div>` : ''}
+
+    ${aptPanel(w.apt_summary, 'APT 群組動態（本週）')}
+
+    ${a.apt_insight ? `
+    <div class="section">
+      <div class="section-header"><span class="section-title">🕵️ 國家級威脅觀察（AI）</span></div>
+      <div class="exec-brief" style="padding:14px 20px;line-height:1.9;font-size:13.5px;">${toStr(a.apt_insight)}</div>
+    </div>` : ''}
+
+    <!-- AI / 規則分析：關鍵風險 -->
+    ${a.key_risks && a.key_risks.length ? `
+    <div class="section">
+      <div class="section-header"><span class="section-title">🎯 關鍵風險點</span></div>
+      ${a.key_risks.map(r => {
+        const text = typeof r === 'string' ? r : (r.detail || r.risk || toStr(r));
+        const severity = typeof r === 'object' ? (r.severity || '') : '';
+        return `<div class="threat-item">
+          <div class="threat-dot urgent"></div>
+          <div>
+            <div class="threat-text">${toStr(r.risk || text)}</div>
+            ${typeof r === 'object' && r.detail ? `<div style="font-size:12px;color:var(--text-tertiary);margin-top:4px;line-height:1.6;">${r.detail}</div>` : ''}
+            ${severity ? `<span style="font-size:10px;font-weight:600;color:${severity.includes('嚴重')||severity.includes('Critical')?'var(--red)':'var(--orange)'};background:rgba(251,146,60,0.1);padding:1px 6px;border-radius:4px;margin-top:4px;display:inline-block;">${severity}</span>` : ''}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>` : ''}
+
+    ${a.attack_trends ? `
+    <div class="section">
+      <div class="section-header"><span class="section-title">📊 攻擊趨勢</span></div>
+      <div class="exec-brief" style="padding:14px 20px;line-height:1.9;font-size:13.5px;">${a.attack_trends}</div>
+    </div>` : ''}
+
+    ${a.impact_analysis ? `
+    <div class="section">
+      <div class="section-header"><span class="section-title">🏢 對台灣上市櫃公司的影響</span></div>
+      <div style="padding:14px 20px;font-size:13px;line-height:1.7;color:var(--text-secondary);">${_toStr(a.impact_analysis)}</div>
+    </div>` : ''}
+
+    ${a.recommendations && a.recommendations.length ? `
+    <div class="section">
+      <div class="section-header"><span class="section-title">🛡️ 優先應對建議</span></div>
+      ${a.recommendations.map((r, i) => {
+        const text = typeof r === 'string' ? r : (r.action || toStr(r));
+        const detail = typeof r === 'object' ? (r.detail || '') : '';
+        const prio = typeof r === 'object' ? (r.priority || 'high') : 'high';
+        const prioColor = prio && (prio.includes('緊急') || prio.includes('critical') || prio.includes('urgent')) ? 'var(--red)' : 'var(--accent)';
+        return `<div class="threat-item">
+          <div style="color:${prioColor};font-weight:590;min-width:24px;">${i+1}.</div>
+          <div>
+            <div class="threat-text">${toStr(text)}</div>
+            ${detail ? `<div style="font-size:12px;color:var(--text-tertiary);margin-top:4px;line-height:1.6;">${detail}</div>` : ''}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>` : ''}
+
+    <!-- Top Threats -->
+    <div class="section">
+      <div class="section-header">
+        <span class="section-title">🔴 本週重點威脅 Top ${w.top_threats.length}</span>
+      </div>
+      ${w.top_threats.map(t => {
+        var u = UI.safeUrl(t.url);
+        var titleHtml = u ? '<a href="' + escapeHtml(u) + '" target="_blank" style="color:var(--text-secondary);text-decoration:none;">' + escapeHtml(t.title) + ' <span style="font-size:10px;">🔗</span></a>' : escapeHtml(t.title);
+        return '<div class="threat-item"><div class="threat-dot ' + toDot(t.priority) + '"></div><div class="threat-text">' + titleHtml + ' <span style="color:var(--text-muted);font-size:12px;">(' + escapeHtml(t.source) + ')</span></div></div>';
+      }).join('')}
+    </div>
+
+    <!-- Active CVEs -->
+    ${s.total_cves > 0 && s.active_cves && s.active_cves.length ? `
+    <div class="section">
+      <div class="section-header">
+        <span class="section-title">🔖 活躍 CVE 編號</span>
+        <span class="section-count">${s.total_cves}</span>
+      </div>
+      <div style="padding:14px 20px;display:flex;flex-wrap:wrap;gap:6px;">
+        ${s.active_cves.map(function(c) { return '<a href="https://nvd.nist.gov/vuln/detail/' + encodeURIComponent(c) + '" target="_blank" style="text-decoration:none;"><span class="cve-tag">' + c + '</span></a>'; }).join(' ')}
+      </div>
+    </div>` : ''}
+
+    <!-- 修補建議 -->
+    <div class="section">
+      <div class="section-header">
+        <span class="section-title">🛠️ 修補建議</span>
+      </div>
+      ${w.remediations && w.remediations.length ? w.remediations.map(r => `
+        <div class="threat-item">
+          <div style="color:${r.priority==='urgent'?'var(--red)':'var(--orange)'};font-weight:590;min-width:28px;">${r.priority==='urgent'?'⚠':'⚡'}</div>
+          <div>
+            <div class="threat-text">${toStr(r.text)}</div>
+            <div style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);">期限：${toStr(r.deadline)}</div>
+          </div>
+        </div>`).join('') : '<div class="empty-state">無修補建議</div>'}
+    </div>
+  `;
+
+  document.getElementById('genTime').textContent = '產生時間：' + w.generated_at;
+}
+
+// ── 分頁切換 ──────────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.toggle('active', b.dataset.tab === tab); });
+  document.querySelectorAll('.tab-content').forEach(function(c) { c.classList.toggle('active', c.id.includes(tab)); });
+  // Show/hide report sections
+  document.getElementById('weekly-report-section').style.display = tab === 'weekly' ? 'block' : 'none';
+  document.getElementById('monthly-report-section').style.display = tab === 'monthly' ? 'block' : 'none';
+  if (tab === 'monthly' && document.getElementById('monthly-report-section').querySelector('.empty-state')) {
+    loadMonthly();
+  }
+}
+
+// ── 月報 ────────────────────────────────────────────────────
+var _monthlyGenerating = false;
+async function loadMonthly(month) {
+  if (!month) month = document.getElementById('monthSelect').value;
+  if (!month) return;
+  try {
+    var r = await fetch('/api/monthly?month=' + month);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    var data = await r.json();
+    // 伺服器回傳備援彙總（無 analysis/summary）表示本月報尚未產生
+    if (!data.analysis && !data.summary) {
+      renderMonthlyEmpty(month, data, _monthlyGenerating);
+      if (!_monthlyGenerating) forceMonthlyRefresh();
+      return;
+    }
+    renderMonthly(data);
+  } catch (e) {
+    var el = document.getElementById('monthly-report-section');
+    if (el) el.innerHTML = '<div class="section"><div class="empty-state">⚠️ 月報載入失敗：' + e.message + '</div></div>';
+  }
+}
+
+function renderMonthlyEmpty(month, data, generating) {
+  var total = data && data.total ? data.total : 0;
+  var html = '<div id="monthly-report-section"><div class="section"><div class="empty-state" style="text-align:center;padding:40px 20px;">'
+    + '<div style="font-size:32px;margin-bottom:12px;">📅</div>';
+  if (generating) {
+    html += '<div style="font-size:15px;font-weight:510;margin-bottom:8px;">AI 月報產生中…</div>'
+      + '<div style="font-size:13px;color:var(--text-muted);">已收集 ' + total + ' 筆情資，約需 1–3 分鐘，完成後自動更新。</div>';
+  } else {
+    html += '<div style="font-size:15px;font-weight:510;margin-bottom:8px;">本月報尚未產生</div>'
+      + '<div style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">已收集 ' + total + ' 筆情資，點擊下方按鈕可由 AI 產出完整月報分析。</div>'
+      + '<button class="btn" onclick="forceMonthlyRefresh()">🚀 產生 ' + month + ' 月報</button>';
+  }
+  html += '</div></div></div>';
+  document.getElementById('monthly-report-section').outerHTML = html;
+}
+
+var _toStr = function(v) { return typeof v === 'string' ? v : JSON.stringify(v || ''); };
+
+function renderMonthly(m) {
+  var a = m.analysis || {};
+  var aiBadge = a.ai_powered ? '<span style="font-size:11px;color:var(--accent);margin-left:8px;">🤖 AI 分析</span>' : '<span style="font-size:11px;color:var(--text-muted);margin-left:8px;">📐 規則引擎</span>';
+
+  var html = '<div id="monthly-report-section">';
+  html += '<div class="exec-summary">';
+  html += '<h2>📅 月報 — ' + m.month + aiBadge + '</h2>';
+  html += '<div class="exec-period">' + (m.generated_at ? '產生時間：' + m.generated_at + ' · ' : '') + '共 ' + (m.summary ? m.summary.total_items : (m.total || 0)) + ' 筆情資</div>';
+
+  // Executive brief
+  if (a.executive_brief) {
+    html += '<div style="background:rgba(113,112,255,0.08);border-left:3px solid var(--accent);border-radius:4px;padding:12px 16px;margin:12px 0;font-size:14px;line-height:1.6;">📌 ' + _toStr(a.executive_brief) + '</div>';
+  }
+
+  // Metric grid
+  var s = m.summary || {};
+  html += '<div class="exec-grid">';
+  html += '<div class="exec-metric"><div class="exec-metric-value urgent">' + (s.cisa_urgent || m.cisa || 0) + '</div><div class="exec-metric-label">CISA 通報</div></div>';
+  html += '<div class="exec-metric"><div class="exec-metric-value tw">' + (s.taiwan_threats || m.tw || 0) + '</div><div class="exec-metric-label">台灣威脅</div></div>';
+  html += '<div class="exec-metric"><div class="exec-metric-value high">' + (s.high_priority || m.high || 0) + '</div><div class="exec-metric-label">高優先</div></div>';
+  html += '<div class="exec-metric"><div class="exec-metric-value total">' + (s.total_cves || (m.all_cves && m.all_cves.length) || 0) + '</div><div class="exec-metric-label">CVE 編號</div></div>';
+  html += '</div></div>';
+
+  // AI / Rule analysis sections
+  if (a.posture) {
+    html += '<div class="section"><div class="section-header"><span class="section-title">📊 威脅態勢</span></div><div style="padding:14px 20px;"><strong>' + _toStr(a.posture) + '</strong>';
+    if (a.posture_detail) html += '<div style="margin-top:8px;font-size:13px;line-height:1.7;color:var(--text-secondary);">' + _toStr(a.posture_detail) + '</div>';
+    html += '</div></div>';
+  }
+
+  // APT 群組動態（本月快照彙總）
+  var aptHtml = aptPanel(m.apt_summary, 'APT 群組動態（本月）');
+  if (aptHtml) html += aptHtml;
+  if (a.apt_insight) {
+    html += '<div class="section"><div class="section-header"><span class="section-title">🕵️ 國家級威脅觀察（AI）</span></div><div style="padding:14px 20px;font-size:13px;line-height:1.7;color:var(--text-secondary);">' + _toStr(a.apt_insight) + '</div></div>';
+  }
+
+  if (a.monthly_highlights) {
+    html += '<div class="section"><div class="section-header"><span class="section-title">⭐ 本月焦點</span></div><div style="padding:14px 20px;font-size:13px;line-height:1.7;color:var(--text-secondary);">' + _toStr(a.monthly_highlights) + '</div></div>';
+  }
+
+  if (a.key_risks && a.key_risks.length) {
+    html += '<div class="section"><div class="section-header"><span class="section-title">⚠️ 關鍵風險點</span></div>';
+    html += a.key_risks.map(function(r) { return '<div class="threat-item"><div class="threat-dot urgent"></div><div class="threat-text">' + _toStr(r) + '</div></div>'; }).join('');
+    html += '</div>';
+  }
+
+  if (a.attack_trends) {
+    html += '<div class="section"><div class="section-header"><span class="section-title">📈 攻擊趨勢分析</span></div><div style="padding:14px 20px;font-size:13px;line-height:1.7;color:var(--text-secondary);">' + _toStr(a.attack_trends) + '</div></div>';
+  }
+
+  if (a.impact_analysis) {
+    html += '<div class="section"><div class="section-header"><span class="section-title">🏢 對台灣上市櫃公司的影響</span></div><div style="padding:14px 20px;font-size:13px;line-height:1.7;color:var(--text-secondary);">' + _toStr(a.impact_analysis) + '</div></div>';
+  }
+
+  if (a.recommendations && a.recommendations.length) {
+    html += '<div class="section"><div class="section-header"><span class="section-title">🛠️ 優先應對建議</span></div>';
+    html += a.recommendations.map(function(r) { return '<div class="threat-item"><div class="threat-dot high"></div><div class="threat-text">' + _toStr(r) + '</div></div>'; }).join('');
+    html += '</div>';
+  }
+
+  // Top threats
+  var topThreats = m.top_threats || [];
+  if (topThreats.length) {
+    html += '<div class="section"><div class="section-header"><span class="section-title">🔴 本月重點威脅 Top ' + topThreats.length + '</span></div>';
+    html += topThreats.map(function(t) {
+      var dot = t.priority === 'urgent' ? 'urgent' : 'high';
+      var src = t.source || '';
+      var titleHtml = (function() { var u = UI.safeUrl(t.url); return u ? '<a href="' + escapeHtml(u) + '" target="_blank" style="color:var(--text-secondary);text-decoration:none;">' + escapeHtml(t.title || '') + ' <span style="font-size:10px;">🔗</span></a>' : escapeHtml(t.title || ''); })();
+      return '<div class="threat-item"><div class="threat-dot ' + dot + '"></div><div class="threat-text">' + titleHtml + (src ? ' <span style="color:var(--text-muted);font-size:12px;">(' + escapeHtml(src) + ')</span>' : '') + '</div></div>';
+    }).join('');
+    html += '</div>';
+  }
+
+  // CVEs
+  var cves = m.summary ? m.summary.active_cves : (m.all_cves || []);
+  var cveCount = s.total_cves || (m.all_cves && m.all_cves.length) || 0;
+  if (cves.length) {
+    html += '<div class="section"><div class="section-header"><span class="section-title">🔖 CVE 編號</span><span class="section-count">' + cveCount + '</span></div>';
+    html += '<div style="padding:14px 20px;display:flex;flex-wrap:wrap;gap:6px;">';
+    html += cves.map(function(c) { return '<a href="https://nvd.nist.gov/vuln/detail/' + encodeURIComponent(c) + '" target="_blank" style="text-decoration:none;"><span class="cve-tag">' + c + '</span></a>'; }).join(' ');
+    html += '</div></div>';
+  }
+
+  html += '</div>';
+  document.getElementById('monthly-report-section').outerHTML = html;
+  document.getElementById('genTime').textContent = '月報：' + m.month + (a.model ? ' · 模型：' + a.model : '');
+}
+
+function populateMonths(dates) {
+  var sel = document.getElementById('monthSelect');
+  if (dates && dates.length) {
+    sel.innerHTML = dates.map(function(m) { return '<option value="' + m + '">' + m + '</option>'; }).join('');
+    return;
+  }
+  var now = new Date();
+  var months = [];
+  for (var i = 0; i < 12; i++) {
+    var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    var m = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    months.push(m);
+  }
+  sel.innerHTML = months.map(function(m) { return '<option value="' + m + '">' + m + '</option>'; }).join('');
+}
+
+async function onMonthChange(month) {
+  if (!month) return;
+  loadMonthly(month);
+}
+
+// ── 啟動 ──────────────────────────────────────────────────────
+load();
+populateMonths();
+var _trendChart = null;
+async function loadTrendChart() {
+  try {
+    var r = await fetch('/api/trend?days=30');
+    if (!r.ok) return;
+    var data = await r.json();
+    if (!data || !data.length) return;
+    document.getElementById('trend-count').textContent = data.length + ' 天';
+    if (_trendChart) { _trendChart.destroy(); _trendChart = null; }
+    _trendChart = new Chart(document.getElementById('trendChart'), {
+      type: 'line',
+      data: {
+        labels: data.map(function(d) { return d.date.slice(5); }),
+        datasets: [
+          { label: 'CISA 通報', data: data.map(function(d) { return d.cisa; }), borderColor: '#fb7185', backgroundColor: 'rgba(251,113,133,0.1)', tension: 0.3, pointRadius: 2 },
+          { label: '台灣威脅', data: data.map(function(d) { return d.tw; }), borderColor: '#fb923c', backgroundColor: 'rgba(251,146,60,0.1)', tension: 0.3, pointRadius: 2 },
+          { label: '漏洞', data: data.map(function(d) { return d.vuln; }), borderColor: '#34d399', backgroundColor: 'rgba(52,211,153,0.1)', tension: 0.3, pointRadius: 2 },
+          { label: '高優先', data: data.map(function(d) { return d.high; }), borderColor: '#7170ff', backgroundColor: 'rgba(113,112,255,0.1)', tension: 0.3, pointRadius: 2 },
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#a1a5ab', font: { size: 11 } } } },
+        scales: {
+          x: { ticks: { color: '#62666d', font: { size: 10 }, maxTicksLimit: 10 }, grid: { color: 'rgba(255,255,255,0.04)' } },
+          y: { beginAtZero: true, ticks: { color: '#62666d', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' } }
+        }
+      }
+    });
+    document.getElementById('trend-status').textContent = '已更新';
+  } catch(e) {}
+}
+loadTrendChart();
+
+// ── 依網址選分頁：/monthly 直接開月報 ─────────────────────────
+if (location.pathname === '/monthly') {
+  switchTab('monthly');
+}
+
+// ── 啟動 ──────────────────────────────────────────────────────
+</script>
+<script src="/static/ui.js"></script>
+</body>
+</html>

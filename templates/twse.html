@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>臺灣證券交易所重大訊息 - 資安相關 | SOC 監控中心</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: var(--font-sans); background: var(--bg-deep);
+      color: var(--text-primary); min-height: 100vh; -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .logo-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent); box-shadow: 0 0 8px var(--accent);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+    .main { max-width:1280px; margin:0 auto; padding:24px; }
+
+    /* Page title */
+    .page-header {
+      margin-bottom: 24px;
+    }
+    .page-title {
+      font-size:22px; font-weight:700; color:var(--text-primary);
+      margin-bottom: 4px;
+    }
+    .page-subtitle {
+      font-size:13px; color:var(--text-tertiary);
+    }
+    .page-subtitle span { color: var(--accent); font-weight:600; }
+
+    /* Status bar */
+    .status-bar {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 20px; flex-wrap: wrap;
+    }
+    .status-stat {
+      font-size:12px; color:var(--text-tertiary);
+      background: var(--bg-panel); border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md); padding: 4px 10px;
+    }
+    .status-stat strong { color: var(--text-secondary); font-weight:600; }
+    .status-updated { font-size:12px; color:var(--text-muted); margin-left: auto; }
+
+    .refresh-btn {
+      font-size:13px; background:var(--bg-card); border:1px solid var(--border-standard);
+      border-radius:var(--radius-md); color:var(--text-tertiary); padding:5px 12px;
+      cursor:pointer; transition:all 0.15s; line-height:1;
+    }
+    .refresh-btn:hover { color:var(--accent); border-color:var(--accent); }
+    .refresh-btn.loading { opacity: 0.5; pointer-events: none; }
+
+    /* Announcement list */
+    .announce-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .announce-item {
+      background: var(--bg-panel); border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg); padding: 14px 18px;
+      display: grid; grid-template-columns: auto 1fr auto;
+      align-items: start; gap: 14px;
+      transition: border-color 0.15s;
+    }
+    .announce-item:hover { border-color: var(--border-standard); }
+
+    .announce-company {
+      display: flex; flex-direction: column; gap: 2px; min-width: 80px;
+    }
+    .company-name {
+      font-size:14px; font-weight:600; color:var(--text-primary);
+    }
+    .company-code {
+      font-size:11px; color:var(--text-muted); font-family:var(--font-mono);
+    }
+
+    .announce-body { display: flex; flex-direction: column; gap: 6px; }
+    .announce-subject {
+      font-size:14px; font-weight:500; color:var(--text-primary);
+    }
+    .announce-clause {
+      font-size:11px; color:var(--text-muted);
+    }
+    .announce-desc {
+      font-size:12px; color:var(--text-tertiary); line-height:1.5;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+      overflow: hidden; margin-top: 2px;
+    }
+
+    .announce-right {
+      display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+      white-space: nowrap;
+    }
+    .announce-date {
+      font-size:12px; font-family:var(--font-mono); color:var(--text-tertiary);
+    }
+    .announce-time {
+      font-size:11px; color:var(--text-muted); font-family:var(--font-mono);
+    }
+
+    .detail-btn {
+      font-size:12px; font-weight:500;
+      background: var(--accent-bg); color:var(--accent);
+      border: 1px solid rgba(113,112,255,0.3);
+      border-radius: var(--radius-md); padding: 4px 12px;
+      cursor:pointer; transition:all 0.15s; white-space:nowrap;
+      text-decoration: none; display: inline-block;
+    }
+    .detail-btn:hover {
+      background: rgba(94,106,210,0.25); border-color:var(--accent);
+      text-decoration: none;
+    }
+
+    /* Empty / loading state */
+    .state-msg {
+      text-align: center; padding: 48px 24px;
+      color: var(--text-muted); font-size: 14px;
+    }
+    .state-msg .icon { font-size: 32px; margin-bottom: 12px; display: block; }
+  </style>
+<link rel="stylesheet" href="/static/design-tokens.css">
+<link rel="stylesheet" href="/static/ui-components.css">
+<script src="/static/admin-auth.js"></script>
+  <script src="/static/header.js"></script>
+</head>
+<body>
+
+<div class="header">
+    <div class="header-inner">
+      <a href="/" class="header-home" data-short="SOC">
+        <div class="logo-dot"></div>
+        <span class="header-title">SOC 中心</span>
+      </a>
+      <nav class="header-nav" id="header-nav">
+        <a href="/" class="nav-link">首頁</a>
+        <a href="/daily" class="nav-link">情資監控</a>
+        <a href="/service" class="nav-link">服務監控</a>
+        <a href="/assets" class="nav-link">資產檢測</a>
+        <a href="/trend" class="nav-link">趨勢分析</a>
+        <a href="/twse" class="nav-link active" aria-current="page">證券重訊</a>
+        <a href="/incidents" class="nav-link">事件管理</a>
+        <a href="/admin" class="nav-link">⚙️ 後台</a>
+      </nav>
+    </div>
+  </div>
+
+  <main class="main">
+  <div class="page-header">
+    <div class="page-title">📋 臺灣證券交易所 — 資安相關重大訊息</div>
+    <div class="page-subtitle">從每日重大訊息中過濾「資安、資訊安全、資料外洩、網路攻擊…」等關鍵字，<span id="total-count">—</span> 則相關公告</div>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-stat">本頁顯示 <strong id="list-count">—</strong> 則</div>
+    <div class="status-updated" id="updated-time"></div>
+    <button class="refresh-btn" id="refresh-btn" onclick="loadTwse()">🔄 重新整理</button>
+  </div>
+
+  <div id="announce-list" class="announce-list">
+    <div class="state-msg"><span class="icon">⏳</span>載入中…</div>
+  </div>
+  </main>
+
+<script>
+function syncCardTitles(cards, currentId) {
+  if (!cards) return;
+  var myCard = cards.find(function(c){ return c.id === currentId; });
+  var titleEl = document.getElementById('page-title');
+  if (titleEl && myCard && myCard.title) {
+    var icon = titleEl.textContent.trim()[0] || '📋';
+    titleEl.textContent = icon + ' ' + myCard.title;
+  }
+}
+
+async function loadTwse() {
+  // 同步卡片設定
+  try {
+    const cfgRes = await fetch('/api/cards');
+    const cards = await cfgRes.json();
+    syncCardTitles(cards, 'twse');
+  } catch(e) {}
+
+  const btn = document.getElementById('refresh-btn');
+  const list = document.getElementById('announce-list');
+  btn.classList.add('loading');
+  btn.textContent = '🔄 載入中…';
+  list.innerHTML = '<div class="state-msg"><span class="icon">⏳</span>載入中…</div>';
+
+  try {
+    const resp = await fetch('/api/twse/announcements', { signal: AbortSignal.timeout(15000) });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const data = await resp.json();
+
+    const items = data.announcements || [];
+    document.getElementById('total-count').textContent = items.length;
+    document.getElementById('list-count').textContent = items.length;
+
+    if (data.fetched_at) {
+      const d = new Date(data.fetched_at);
+      document.getElementById('updated-time').textContent =
+        '更新於 ' + d.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    if (items.length === 0) {
+      list.innerHTML = '<div class="state-msg"><span class="icon">✅</span>今日無資安相關重大訊息</div>';
+      return;
+    }
+
+    list.innerHTML = items.map(item => `
+      <div class="announce-item">
+        <div class="announce-company">
+          <div class="company-name">${escapeHtml(item.name)}</div>
+          <div class="company-code">${escapeHtml(item.code)}</div>
+        </div>
+        <div class="announce-body">
+          <div class="announce-subject">${escapeHtml(item.subject)}</div>
+          ${item.clause ? `<div class="announce-clause">符合條款：${escapeHtml(item.clause)}</div>` : ''}
+          ${item.description ? `<div class="announce-desc">${escapeHtml(item.description)}</div>` : ''}
+        </div>
+        <div class="announce-right">
+          <div class="announce-date">${escapeHtml(item.date)}</div>
+          <div class="announce-time">${escapeHtml(item.time)}</div>
+          <a href="${escapeHtml(item.detail)}" target="_blank" rel="noopener" class="detail-btn">查看詳情 →</a>
+        </div>
+      </div>
+    `).join('');
+
+  } catch (err) {
+    list.innerHTML = `<div class="state-msg"><span class="icon">❌</span>載入失敗：${escapeHtml(err.message)}<br><button class="refresh-btn" style="margin-top:12px;" onclick="loadTwse()">重試</button></div>`;
+  } finally {
+    btn.classList.remove('loading');
+    btn.textContent = '🔄 重新整理';
+  }
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&')
+    .replace(/</g, '<')
+    .replace(/>/g, '>')
+    .replace(/"/g, '"')
+    .replace(/'/g, '&#039;');
+}
+
+loadTwse();
+
+</script>
+<script src="/static/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>服務監控 - Security Panel Lite</title>
+    <link rel="stylesheet" href="/static/design-tokens.css">
+    <link rel="stylesheet" href="/static/ui-components.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        .controls { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+        .btn { padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; transition: all 0.15s; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+        .btn-ghost:hover { background: var(--bg-hover); }
+        .sites-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 16px; }
+        .site-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; transition: box-shadow 0.2s; }
+        .site-card:hover { box-shadow: var(--shadow-lg); }
+        .site-card.up { border-left: 4px solid var(--low); }
+        .site-card.down { border-left: 4px solid var(--critical); }
+        .site-card.degraded { border-left: 4px solid var(--medium); }
+        .site-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+        .site-name { font-size: 15px; font-weight: 600; color: var(--text); }
+        .site-url { font-size: 12px; color: var(--text-muted); font-family: monospace; margin-top: 2px; }
+        .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9999px; font-size: 11px; font-weight: 600; }
+        .status-badge.up { background: rgba(34, 197, 94, 0.15); color: var(--low); }
+        .status-badge.down { background: rgba(239, 68, 68, 0.15); color: var(--critical); }
+        .status-badge.degraded { background: rgba(234, 179, 8, 0.15); color: var(--medium); }
+        .status-badge.unknown { background: rgba(107, 114, 128, 0.15); color: #6b7280; }
+        .status-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+        .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+        .metric { text-align: center; }
+        .metric-value { font-size: 18px; font-weight: 700; color: var(--text); }
+        .metric-label { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+        .ssl-info { margin-top: 12px; padding: 8px 12px; background: var(--bg-elevated); border-radius: 8px; font-size: 12px; display: flex; justify-content: space-between; }
+        .ssl-warning { color: var(--high); }
+        .ssl-danger { color: var(--critical); }
+        .tech-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+        .tech-tag { background: var(--bg-elevated); padding: 2px 8px; border-radius: 4px; font-size: 11px; color: var(--text-muted); }
+        .uptime-chart-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-top: 24px; }
+        .chart-wrap { position: relative; height: 200px; }
+        .loading-container { display: flex; align-items: center; justify-content: center; padding: 48px; }
+
+        /* ── 站台管理（後台） ── */
+        .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+        .btn-danger { background: rgba(251, 113, 133, 0.12); color: var(--critical); border: 1px solid rgba(251, 113, 133, 0.35); }
+        .btn-danger:hover { background: rgba(251, 113, 133, 0.2); }
+        .site-actions { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+        .site-card.disabled { opacity: 0.55; border-left: 4px solid var(--text-subtle); }
+        .badge-off { font-size: 10px; padding: 2px 8px; border-radius: 9999px; background: var(--bg-elevated); color: var(--text-muted); }
+
+        .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); display: none; align-items: center; justify-content: center; z-index: 500; padding: 20px; }
+        .modal-backdrop.open { display: flex; }
+        .modal { background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: 12px; width: 100%; max-width: 520px; padding: 22px; max-height: 90vh; overflow-y: auto; }
+        .modal h3 { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 18px; }
+        .form-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+        .form-row label { font-size: 12px; color: var(--text-muted); }
+        .form-row input[type="text"], .form-row input[type="number"], .form-row select {
+            background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px;
+            color: var(--text); padding: 8px 10px; font-size: 13px; outline: none; font-family: inherit;
+        }
+        .form-row input:focus, .form-row select:focus { border-color: var(--primary); }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .checkbox-row { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--text); margin-bottom: 12px; }
+        .checkbox-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+        .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+        .form-error { color: var(--critical); font-size: 12px; min-height: 16px; margin-top: 4px; }
+    </style>
+<script src="/static/admin-auth.js"></script>
+  <script src="/static/header.js"></script>
+</head>
+<body>
+    <div class="app">
+        <header class="header">
+            <div class="header-inner">
+                <a href="/" class="header-home" data-short="SOC">
+                    <div class="logo-dot"></div>
+                    <span class="header-title">SOC 中心</span>
+                </a>
+                <nav class="header-nav">
+                    <a href="/" class="nav-link">首頁</a>
+                    <a href="/daily" class="nav-link">情資監控</a>
+                    <a href="/service" class="nav-link active" aria-current="page">服務監控</a>
+                    <a href="/assets" class="nav-link">資產檢測</a>
+                    <a href="/trend" class="nav-link">趨勢分析</a>
+                    <a href="/twse" class="nav-link">證券重訊</a>
+                    <a href="/incidents" class="nav-link">事件管理</a>
+                    <a href="/admin" class="nav-link">⚙️ 後台</a>
+                </nav>
+                <div class="header-right">
+                    <button class="btn btn-primary" onclick="checkAll()">全部檢測</button>
+                    <button class="btn btn-ghost" onclick="loadSites()">重新整理</button>
+                </div>
+            </div>
+        </header>
+
+        <main class="main">
+            <!-- 站台管理工具列 -->
+            <div class="toolbar">
+                <button class="btn btn-primary" onclick="openSiteModal()">＋ 新增站台</button>
+                <span class="text-muted" id="siteCount" style="font-size:12px;"></span>
+            </div>
+
+            <!-- 站台卡片 -->
+            <div class="sites-grid" id="sitesGrid">
+                <div class="loading-container"><div class="spinner"></div>載入站台清單...</div>
+            </div>
+
+            <!-- Uptime 圖表 -->
+            <div class="uptime-chart-card">
+                <h3 class="chart-title">近 30 天 Uptime 趨勢</h3>
+                <div class="chart-wrap"><canvas id="uptimeChart"></canvas></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 站台編輯視窗 -->
+    <div class="modal-backdrop" id="siteModal">
+        <div class="modal">
+            <h3 id="siteModalTitle">新增站台</h3>
+            <div class="form-row">
+                <label>站台名稱（唯一識別）</label>
+                <input type="text" id="fName" placeholder="例如：公司官網">
+            </div>
+            <div class="form-row">
+                <label>網址</label>
+                <input type="text" id="fUrl" placeholder="https://www.example.com">
+            </div>
+            <div class="form-grid">
+                <div class="form-row">
+                    <label>HTTP 方法</label>
+                    <select id="fMethod">
+                        <option value="GET">GET</option>
+                        <option value="HEAD">HEAD</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <label>預期狀態碼</label>
+                    <input type="number" id="fExpected" value="200">
+                </div>
+                <div class="form-row">
+                    <label>逾時（秒）</label>
+                    <input type="number" id="fTimeout" value="10">
+                </div>
+                <div class="form-row">
+                    <label>SSL 憑證到期檢查</label>
+                    <select id="fCheckSsl">
+                        <option value="true">啟用</option>
+                        <option value="false">停用</option>
+                    </select>
+                </div>
+            </div>
+            <div class="checkbox-row">
+                <label><input type="checkbox" id="fVerify" checked> 驗證 SSL 憑證</label>
+                <label><input type="checkbox" id="fEnabled" checked> 啟用監控</label>
+            </div>
+            <div class="form-error" id="formError"></div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" onclick="closeSiteModal()">取消</button>
+                <button class="btn btn-primary" id="saveBtn" onclick="saveSite()">儲存</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/ui.js"></script>
+    <script>
+        let uptimeChart = null;
+        let sitesData = [];
+
+        async function loadSites() {
+            const btn = event?.target;
+            if (btn) { btn.disabled = true; btn.textContent = '載入中...'; }
+
+            try {
+                const data = await api('/api/sites');
+                sitesData = data.sites || [];
+                renderSites(sitesData);
+                loadUptimeHistory();
+            } catch (e) {
+                console.error('載入失敗:', e);
+                showError('載入失敗: ' + e.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = '重新整理'; }
+            }
+        }
+
+        async function checkAll() {
+            const btn = event.target;
+            btn.disabled = true;
+            btn.textContent = '檢測中...';
+
+            try {
+                await api('/api/service/refresh', { method: 'POST' });
+                // 等待背景任務完成後重新載入
+                setTimeout(loadSites, 3000);
+            } catch (e) {
+                console.error('檢測失敗:', e);
+                btn.disabled = false;
+                btn.textContent = '全部檢測';
+            }
+        }
+
+        async function checkSingle(name) {
+            try {
+                await api('/api/service/check', { method: 'POST', body: JSON.stringify({ host: name }) });
+                setTimeout(loadSites, 1500);
+            } catch (e) {
+                console.error('檢測失敗:', e);
+            }
+        }
+
+        function renderSites(sites) {
+            const container = document.getElementById('sitesGrid');
+            const countEl = document.getElementById('siteCount');
+            if (countEl) {
+                const on = sites.filter(s => (s.enabled || 'true') === 'true').length;
+                countEl.textContent = `共 ${sites.length} 個站台（${on} 個監控中）`;
+            }
+            if (!sites.length) {
+                container.innerHTML = '<div class="loading-container">尚無監控站台，請點「＋ 新增站台」建立</div>';
+                return;
+            }
+
+            container.innerHTML = sites.map(site => `
+                <div class="site-card ${site.status || 'unknown'}${(site.enabled || 'true') !== 'true' ? ' disabled' : ''}">
+                    <div class="site-header">
+                        <div>
+                            <div class="site-name">${escapeHtml(site.name)}${(site.enabled || 'true') !== 'true' ? ' <span class="badge-off">已停用</span>' : ''}</div>
+                            <div class="site-url">${escapeHtml(site.url)}</div>
+                        </div>
+                        <span class="status-badge ${(site.enabled || 'true') === 'true' ? (site.status || 'unknown') : 'unknown'}">
+                            <span class="dot"></span>
+                            ${(site.enabled || 'true') !== 'true' ? '停用' : site.status === 'up' ? '正常' : site.status === 'down' ? '異常' : site.status === 'degraded' ? '降級' : '未知'}
+                        </span>
+                    </div>
+                    <div class="metrics">
+                        <div class="metric">
+                            <div class="metric-value">${site.response_time ? site.response_time + 'ms' : 'N/A'}</div>
+                            <div class="metric-label">回應時間</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-value">${site.status_code || 'N/A'}</div>
+                            <div class="metric-label">HTTP 狀態碼</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-value">${site.ssl_expiry_days !== null && site.ssl_expiry_days !== undefined ? site.ssl_expiry_days + '天' : 'N/A'}</div>
+                            <div class="metric-label">SSL 到期</div>
+                        </div>
+                    </div>
+                    ${site.ssl_expiry_days !== null && site.ssl_expiry_days !== undefined ? `
+                        <div class="ssl-info">
+                            <span>SSL 憑證剩餘: ${site.ssl_expiry_days} 天</span>
+                            <span class="${site.ssl_expiry_days <= 7 ? 'ssl-danger' : site.ssl_expiry_days <= 30 ? 'ssl-warning' : ''}">
+                                ${site.ssl_expiry_days <= 7 ? '⚠ 即將到期' : site.ssl_expiry_days <= 30 ? '⚠ 30 天內到期' : '正常'}
+                            </span>
+                        </div>
+                    ` : ''}
+                    <div class="tech-tags" id="tech-${escapeHtml(site.name)}"></div>
+                    <div class="site-actions">
+                        <button class="btn btn-ghost" style="padding: 4px 12px; font-size: 12px;" onclick="checkSingle('${escapeHtml(site.name)}')">立即檢測</button>
+                        <button class="btn btn-ghost" style="padding: 4px 12px; font-size: 12px;" onclick="openSiteModal('${escapeHtml(site.name)}')">編輯</button>
+                        <button class="btn btn-ghost" style="padding: 4px 12px; font-size: 12px;" onclick="toggleSite('${escapeHtml(site.name)}', ${(site.enabled || 'true') === 'true'})">${(site.enabled || 'true') === 'true' ? '停用' : '啟用'}</button>
+                        <button class="btn btn-danger" style="padding: 4px 12px; font-size: 12px;" onclick="deleteSite('${escapeHtml(site.name)}')">刪除</button>
+                    </div>
+                </div>
+            `).join('');
+
+            // 載入技術指紋
+            loadAssets();
+        }
+
+        // ── 站台設定管理（後台） ──────────────────────────────
+        let _editingSite = null;
+
+        function openSiteModal(name) {
+            _editingSite = name || null;
+            const modal = document.getElementById('siteModal');
+            const site = name ? sitesData.find(s => s.name === name) : null;
+            document.getElementById('siteModalTitle').textContent = site ? '編輯站台' : '新增站台';
+            document.getElementById('formError').textContent = '';
+            document.getElementById('fName').value = site ? site.name : '';
+            document.getElementById('fUrl').value = site ? site.url : '';
+            document.getElementById('fMethod').value = site ? (site.method || 'GET') : 'GET';
+            document.getElementById('fExpected').value = site ? (site.expected_status || '200') : '200';
+            document.getElementById('fTimeout').value = site ? (site.timeout || '10') : '10';
+            document.getElementById('fCheckSsl').value = site ? String(site.check_ssl_expiry !== 'false') : 'true';
+            document.getElementById('fVerify').checked = site ? String(site.verify_ssl !== 'false') : true;
+            document.getElementById('fEnabled').checked = site ? String(site.enabled !== 'false') : true;
+            document.getElementById('fName').disabled = !!site; // 站台名稱建立後不可改（避免狀態對不上）
+            modal.classList.add('open');
+            document.getElementById('fUrl').focus();
+        }
+
+        function closeSiteModal() {
+            document.getElementById('siteModal').classList.remove('open');
+            _editingSite = null;
+        }
+
+        async function saveSite() {
+            const errEl = document.getElementById('formError');
+            const btn = document.getElementById('saveBtn');
+            const payload = {
+                name: document.getElementById('fName').value.trim(),
+                url: document.getElementById('fUrl').value.trim(),
+                method: document.getElementById('fMethod').value,
+                expected_status: document.getElementById('fExpected').value || '200',
+                timeout: document.getElementById('fTimeout').value || '10',
+                verify_ssl: document.getElementById('fVerify').checked,
+                check_ssl_expiry: document.getElementById('fCheckSsl').value === 'true',
+                enabled: document.getElementById('fEnabled').checked,
+            };
+            if (!payload.name || !payload.url) {
+                errEl.textContent = '站台名稱與網址為必填';
+                return;
+            }
+            errEl.textContent = '';
+            btn.disabled = true;
+            btn.textContent = '儲存中...';
+            try {
+                const endpoint = _editingSite ? '/api/sites/update' : '/api/sites/add';
+                if (_editingSite) payload.name = _editingSite;
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json();
+                if (!res.ok || data.success === false) {
+                    errEl.textContent = data.message || data.error || '儲存失敗';
+                    return;
+                }
+                if (window.Toast) Toast.success(data.message || '已儲存');
+                closeSiteModal();
+                loadSites();
+            } catch (e) {
+                errEl.textContent = '儲存失敗：' + e.message;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '儲存';
+            }
+        }
+
+        async function deleteSite(name) {
+            if (!confirm(`確定要刪除站台「${name}」？`)) return;
+            try {
+                const res = await fetch('/api/sites/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name }),
+                });
+                const data = await res.json();
+                if (data.success === false) { showError(data.message || '刪除失敗'); return; }
+                if (window.Toast) Toast.success(data.message || '已刪除');
+                loadSites();
+            } catch (e) {
+                showError('刪除失敗：' + e.message);
+            }
+        }
+
+        async function toggleSite(name, currentlyEnabled) {
+            try {
+                const res = await fetch('/api/sites/update', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, enabled: !currentlyEnabled }),
+                });
+                const data = await res.json();
+                if (data.success === false) { showError(data.message || '更新失敗'); return; }
+                if (window.Toast) Toast.success(currentlyEnabled ? '已停用監控' : '已啟用監控');
+                loadSites();
+            } catch (e) {
+                showError('更新失敗：' + e.message);
+            }
+        }
+
+        async function loadAssets() {
+            try {
+                const assets = await api('/api/service/assets');
+                Object.entries(assets).forEach(([name, asset]) => {
+                    const container = document.getElementById(`tech-${name}`);
+                    if (!container) return;
+                    const techs = asset.technologies || [];
+                    const cdn = asset.cdn;
+                    if (techs.length || cdn) {
+                        container.innerHTML = [
+                            cdn ? `<span class="tech-tag">CDN: ${cdn}</span>` : '',
+                            ...techs.map(t => `<span class="tech-tag">${t}</span>`)
+                        ].filter(Boolean).join('');
+                    }
+                });
+            } catch (e) {
+                console.debug('技術指紋載入失敗:', e);
+            }
+        }
+
+        async function loadUptimeHistory() {
+            try {
+                const history = await api('/api/service/uptime?days=30');
+                renderUptimeChart(history, sitesData);
+            } catch (e) {
+                console.debug('Uptime 歷史載入失敗:', e);
+            }
+        }
+
+        function renderUptimeChart(history, sites) {
+            const ctx = document.getElementById('uptimeChart');
+            if (!ctx) return;
+
+            // 整理資料：每個站台的每日可用率
+            const dates = Object.keys(history).sort();
+            const datasets = sites.slice(0, 5).map((site, idx) => {
+                const color = `hsl(${idx * 60}, 70%, 50%)`;
+                const data = dates.map(date => {
+                    const dayData = history[date]?.[site.name];
+                    if (!dayData || dayData.total === 0) return null;
+                    return Math.round((dayData.up / dayData.total) * 100);
+                });
+                return {
+                    label: site.name,
+                    data,
+                    borderColor: color,
+                    backgroundColor: color + '20',
+                    fill: false,
+                    tension: 0.2,
+                    pointRadius: 3,
+                };
+            });
+
+            if (uptimeChart) uptimeChart.destroy();
+            uptimeChart = new Chart(ctx, {
+                type: 'line',
+                data: { labels: dates, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: { legend: { position: 'top' }, tooltip: { mode: 'index' } },
+                    scales: { y: { min: 0, max: 100, title: { display: true, text: '可用率 (%)' } } }
+                }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', loadSites);
+    </script>
+</body>
+</html>

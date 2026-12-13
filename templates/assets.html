@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>資產檢測 - Security Panel Lite</title>
+  <link rel="stylesheet" href="/static/design-tokens.css">
+  <link rel="stylesheet" href="/static/ui-components.css">
+  <style>
+    body { font-family: var(--font-sans); background: var(--bg); color: var(--text-primary); }
+    a { color: inherit; text-decoration: none; }
+
+    .page-head { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+    .page-title { font-size: 22px; font-weight: 700; color: var(--text-primary); }
+    .page-subtitle { font-size: 12px; color: var(--text-tertiary); margin-top: 4px; }
+    .head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .btn { padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid transparent; transition: all .15s; background: var(--bg-elevated); color: var(--text-primary); }
+    .btn:hover { background: var(--bg-hover); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
+    .btn-danger { color: var(--critical); border-color: rgba(251,113,133,.35); background: rgba(251,113,133,.12); }
+
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 14px 16px; }
+    .stat-value { font-size: 20px; font-weight: 700; }
+    .stat-label { font-size: 11px; color: var(--text-tertiary); margin-top: 2px; }
+    .stat.high .stat-value { color: var(--critical); }
+    .stat.medium .stat-value { color: var(--medium); }
+    .stat.ok .stat-value { color: var(--low); }
+
+    .asset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+    .asset-card { background: var(--bg-card); border: 1px solid var(--border-subtle); border-left: 3px solid var(--text-subtle); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .asset-card:hover { box-shadow: var(--shadow-lg); }
+    .asset-card.high { border-left-color: var(--critical); }
+    .asset-card.medium { border-left-color: var(--medium); }
+    .asset-card.ok { border-left-color: var(--low); }
+    .asset-card.error { border-left-color: var(--critical); opacity: .85; }
+    .asset-card.unscanned { border-left-color: var(--text-subtle); }
+    .asset-card.unknown { border-left-color: var(--text-muted); }
+
+    .asset-head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+    .asset-name { font-size: 15px; font-weight: 600; }
+    .asset-url { font-size: 11.5px; color: var(--text-tertiary); font-family: var(--font-mono, monospace); word-break: break-all; }
+    .pill { font-size: 10.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+    .pill.high { background: rgba(251,113,133,.15); color: var(--critical); }
+    .pill.medium { background: rgba(234,179,8,.15); color: var(--medium); }
+    .pill.ok { background: rgba(34,197,94,.15); color: var(--low); }
+    .pill.error { background: rgba(251,113,133,.15); color: var(--critical); }
+    .pill.unscanned { background: var(--bg-elevated); color: var(--text-tertiary); }
+    .pill.unknown { background: var(--bg-elevated); color: var(--text-muted); }
+    .pill.clickable { border: 0; font-family: inherit; cursor: pointer; transition: filter .15s; }
+    .pill.clickable:hover { filter: brightness(1.45); text-decoration: underline; }
+
+    .stat.clickable { cursor: pointer; transition: border-color .15s; }
+    .stat.clickable:hover { border-color: var(--border-strong); }
+    .stat.clickable.active { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+    .stat-hint { font-size: 10px; color: var(--text-tertiary); margin-top: 4px; }
+
+    .detail-section { scroll-margin-top: 8px; }
+    .detail-section.flash { animation: flashSection 1.3s ease-out; }
+    @keyframes flashSection { 0% { background: rgba(59,130,246,.22); } 100% { background: transparent; } }
+
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; background: var(--bg-elevated); border-radius: 8px; padding: 10px; }
+    .metric { text-align: center; }
+    .metric-value { font-size: 14px; font-weight: 700; }
+    .metric-label { font-size: 10px; color: var(--text-tertiary); margin-top: 2px; }
+
+    .tech-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tech-tag { background: var(--bg-elevated); border: 1px solid var(--border-subtle); padding: 2px 8px; border-radius: 4px; font-size: 11px; color: var(--text-secondary); }
+    .tech-tag b { color: var(--text-primary); font-weight: 600; }
+
+    .asset-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--border-subtle); padding-top: 10px; }
+    .scan-time { font-size: 11px; color: var(--text-tertiary); }
+    .asset-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .empty-box { background: var(--bg-card); border: 1px dashed var(--border-subtle); border-radius: 12px; padding: 40px; text-align: center; color: var(--text-tertiary); font-size: 13px; }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none; align-items: center; justify-content: center; z-index: 500; padding: 20px; }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: 12px; width: 100%; max-width: 560px; padding: 22px; max-height: 90vh; overflow-y: auto; }
+    .modal.wide { max-width: 900px; }
+    .modal h3 { font-size: 16px; font-weight: 600; margin-bottom: 16px; }
+    .form-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .form-row label { font-size: 12px; color: var(--text-tertiary); }
+    .form-row input, .form-row textarea { background: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: 8px; color: var(--text-primary); padding: 8px 10px; font-size: 13px; outline: none; font-family: inherit; }
+    .form-row input:focus, .form-row textarea:focus { border-color: var(--primary); }
+    .form-error { color: var(--critical); font-size: 12px; min-height: 16px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
+    .detail-section { margin-bottom: 20px; }
+    .detail-section h4 { font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--text-primary); display: flex; gap: 8px; align-items: center; }
+    .kv { display: grid; grid-template-columns: 140px 1fr; gap: 4px 12px; font-size: 12px; }
+    .kv .k { color: var(--text-tertiary); }
+    .kv .v { word-break: break-all; }
+    table.mini { width: 100%; border-collapse: collapse; font-size: 12px; }
+    table.mini th, table.mini td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+    table.mini th { color: var(--text-tertiary); font-weight: 500; font-size: 11px; }
+    .yes { color: var(--low); }
+    .no { color: var(--critical); }
+
+    .spinner { width: 18px; height: 18px; border: 2px solid var(--border-subtle); border-top-color: var(--primary); border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+<script src="/static/admin-auth.js"></script>
+  <script src="/static/header.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <div class="header-inner">
+      <a href="/" class="header-home" data-short="SOC">
+        <div class="logo-dot"></div>
+        <span class="header-title">SOC 中心</span>
+      </a>
+      <nav class="header-nav">
+        <a href="/" class="nav-link">首頁</a>
+        <a href="/daily" class="nav-link">情資監控</a>
+        <a href="/service" class="nav-link">服務監控</a>
+        <a href="/assets" class="nav-link active" aria-current="page">資產檢測</a>
+        <a href="/trend" class="nav-link">趨勢分析</a>
+        <a href="/twse" class="nav-link">證券重訊</a>
+        <a href="/incidents" class="nav-link">事件管理</a>
+        <a href="/admin" class="nav-link">⚙️ 後台</a>
+      </nav>
+      <div class="header-right">
+        <button class="btn btn-primary" onclick="scanAll()">全部掃描</button>
+        <button class="btn" onclick="loadAssets()">重新整理</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <div class="page-title">🔍 資產檢測</div>
+        <div class="page-subtitle">網站技術指紋、安全標頭與 Cookie 屬性檢查（全部手動啟動）</div>
+      </div>
+      <div class="head-actions">
+        <button class="btn" onclick="importSites()">匯入服務監控站台</button>
+        <button class="btn" onclick="runMatch()">CVE 比對</button>
+        <button class="btn btn-primary" onclick="openAssetModal()">＋ 新增網站</button>
+      </div>
+    </div>
+
+    <div class="stats" id="stats">
+      <div class="stat clickable" data-filter="" onclick="toggleFilter('')"><div class="stat-value" id="statTotal">-</div><div class="stat-label">網站資產</div></div>
+      <div class="stat"><div class="stat-value" id="statScanned">-</div><div class="stat-label">已掃描</div></div>
+      <div class="stat high clickable" data-filter="weak" onclick="toggleFilter('weak')"><div class="stat-value" id="statWeak">-</div><div class="stat-label">標頭不足</div></div>
+      <div class="stat high clickable" data-filter="cve" onclick="toggleFilter('cve')"><div class="stat-value" id="statCve">-</div><div class="stat-label">CVE 命中</div></div>
+      <div class="stat"><div class="stat-value" id="statTech">-</div><div class="stat-label">技術項目</div></div>
+      <div class="stat"><div class="stat-value" id="statScore">-</div><div class="stat-label">平均安全標頭分數</div></div>
+    </div>
+
+    <div id="scanHint" style="font-size:12px;color:var(--text-tertiary);margin:-4px 0 14px;"></div>
+
+    <div class="asset-grid" id="assetGrid">
+      <div class="empty-box">載入中…</div>
+    </div>
+  </main>
+</div>
+
+<!-- 新增／編輯資產 -->
+<div class="modal-backdrop" id="assetModal">
+  <div class="modal">
+    <h3 id="assetModalTitle">新增網站</h3>
+    <div class="form-row">
+      <label>名稱（例：公司官網）</label>
+      <input type="text" id="fName" maxlength="80" placeholder="留空則自動使用網域名稱">
+    </div>
+    <div class="form-row">
+      <label>網址</label>
+      <input type="text" id="fUrl" placeholder="https://www.example.com">
+    </div>
+    <div class="form-row">
+      <label>備註（選填）</label>
+      <textarea id="fNote" rows="2" maxlength="300" placeholder="例：對外官方網站、客戶登入入口"></textarea>
+    </div>
+    <div class="form-error" id="assetFormError"></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeAssetModal()">取消</button>
+      <button class="btn btn-primary" onclick="submitAsset()">儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 詳情 -->
+<div class="modal-backdrop" id="detailModal">
+  <div class="modal wide">
+    <h3 id="detailTitle">資產詳情</h3>
+    <div id="detailBody" style="font-size:12px;color:var(--text-tertiary);">載入中…</div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeDetail()">關閉</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/ui.js"></script>
+<script>
+  var assets = [];
+  var scanTimer = null;
+  var matchTimer = null;
+  var cveByAsset = {};
+  var filterMode = null;
+  var editingId = null;
+
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function loadAssets() {
+    fetch('/api/assets', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        assets = data.assets || [];
+        cveByAsset = (data.cve && data.cve.by_asset) || {};
+        renderStats(data.stats || {}, data.cve || {});
+        refreshFilterUi();
+        renderAssets();
+        if (data.scan && data.scan.running) pollScan();
+        var m = data.match || {};
+        if (m.running) { setMatchHint('CVE 比對中：' + (m.phase || '')); pollMatch(); }
+        else if (m.finished_at) { setMatchHint(matchSummary(m)); }
+      })
+      .catch(function (e) {
+        document.getElementById('assetGrid').innerHTML = '<div class="empty-box">載入失敗：' + esc(e.message) + '</div>';
+      });
+  }
+
+  function renderStats(s, cve) {
+    document.getElementById('statTotal').textContent = s.total != null ? s.total : 0;
+    document.getElementById('statScanned').textContent = s.scanned != null ? s.scanned : 0;
+    document.getElementById('statWeak').textContent = s.weak_headers != null ? s.weak_headers : 0;
+    document.getElementById('statCve').textContent = (cve && cve.total != null) ? cve.total : 0;
+    document.getElementById('statTech').textContent = s.technologies != null ? s.technologies : 0;
+    document.getElementById('statScore').textContent = (s.avg_header_score == null) ? '—' : s.avg_header_score;
+  }
+
+  function matchFilter(a) {
+    if (!filterMode) return true;
+    var sum = a.summary || {};
+    if (filterMode === 'weak') {
+      var score = (a.security_headers || {}).score;
+      return typeof score === 'number' && score < 60;
+    }
+    if (filterMode === 'cve') {
+      return ((cveByAsset[a.id] || {}).count || 0) > 0;
+    }
+    return true;
+  }
+
+  function toggleFilter(mode) {
+    filterMode = (filterMode === mode || !mode) ? null : mode;
+    refreshFilterUi();
+    renderAssets();
+  }
+
+  function refreshFilterUi() {
+    var stats = document.querySelectorAll('.stat.clickable');
+    for (var i = 0; i < stats.length; i++) {
+      var f = stats[i].getAttribute('data-filter') || '';
+      stats[i].classList.toggle('active', f === (filterMode || ''));
+    }
+  }
+
+  function setMatchHint(text) {
+    var el = document.getElementById('scanHint');
+    if (el) el.textContent = text || '';
+  }
+
+  function matchSummary(m) {
+    if (!m || !m.finished_at) return '';
+    if (m.error) return 'CVE 比對失敗：' + m.error;
+    return 'CVE 比對完成：情資 ' + (m.cves || 0) + ' 筆、命中 ' + (m.matched || 0) + ' 筆、新增告警 ' + (m.new_alerts || 0) + ' 筆'
+      + (m.fetched ? '（即時抓取 ' + m.fetched + ' 筆 NVD）' : '');
+  }
+
+  function runMatch() {
+    fetch('/api/assets/match', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success === false) { if (window.Toast) Toast.error(d.error || '無法開始比對'); return; }
+      setMatchHint('CVE 比對中…（每筆 NVD 約 6.5 秒，最多抓 6 筆）');
+      if (window.Toast) Toast.success('已開始 CVE 比對');
+      pollMatch();
+    }).catch(function (e) { if (window.Toast) Toast.error('比對失敗：' + e.message); });
+  }
+
+  function pollMatch() {
+    if (matchTimer) return;
+    matchTimer = setInterval(function () {
+      fetch('/api/assets/match/status', { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (m) {
+          if (m.running) { setMatchHint('CVE 比對中：' + (m.phase || '')); return; }
+          clearInterval(matchTimer);
+          matchTimer = null;
+          setMatchHint(matchSummary(m));
+          if (window.Toast) {
+            if (m.error) Toast.error('CVE 比對失敗：' + m.error);
+            else Toast.success('CVE 比對完成，命中 ' + (m.matched || 0) + ' 筆');
+          }
+          loadAssets();
+        })
+        .catch(function () { clearInterval(matchTimer); matchTimer = null; });
+    }, 1500);
+  }
+
+  function renderAssets() {
+    var grid = document.getElementById('assetGrid');
+    if (!assets.length) {
+      grid.innerHTML = '<div class="empty-box">還沒有網站資產。可按「新增網站」或「匯入服務監控站台」。</div>';
+      return;
+    }
+    var list = assets.filter(matchFilter);
+    if (!list.length) {
+      grid.innerHTML = '<div class="empty-box">沒有符合「' + (filterMode === 'weak' ? '標頭不足' : 'CVE 命中') + '」的資產。按上方「網站資產」可清除篩選。</div>';
+      return;
+    }
+    grid.innerHTML = list.map(function (a) {
+      var sum = a.summary || {};
+      var http = a.http || {};
+      var tls = a.tls || {};
+      var hdr = a.security_headers || {};
+      var techs = ((a.fingerprint || {}).technologies) || [];
+      var techHtml = techs.slice(0, 8).map(function (t) {
+        return '<span class="tech-tag"><b>' + esc(t.name) + '</b>' + (t.version ? ' ' + esc(t.version) : '') + '</span>';
+      }).join('') || '<span class="tech-tag">尚未分析</span>';
+      if (techs.length > 8) techHtml += '<span class="tech-tag">+' + (techs.length - 8) + '</span>';
+      var cve = cveByAsset[a.id] || {};
+      var cveCount = cve.count || 0;
+      var cvePill = cveCount
+        ? '<button type="button" class="pill high clickable" title="' + esc((cve.cves || []).join(', ')) + '　點我看 CVE 詳情" onclick="openDetail(\'' + esc(a.id) + '\', \'cve\')">CVE ' + cveCount + '</button>'
+        : '';
+      return '<div class="asset-card ' + esc(sum.status || 'unscanned') + '">'
+        + '<div class="asset-head"><div><div class="asset-name">' + esc(a.name) + '</div>'
+        + '<div class="asset-url">' + esc(a.url) + '</div></div>'
+        + '<span style="display:flex;gap:4px;align-items:center;">'
+        + '<button type="button" class="pill clickable ' + esc(sum.status || 'unscanned') + '" title="點我看安全標頭等詳情" onclick="openDetail(\'' + esc(a.id) + '\', \'headers\')">' + esc(sum.label || '尚未掃描') + '</button>'
+        + cvePill + '</span></div>'
+        + (a.note ? '<div style="font-size:11.5px;color:var(--text-tertiary);">' + esc(a.note) + '</div>' : '')
+        + '<div class="metrics">'
+        + '<div class="metric"><div class="metric-value">' + (http.status != null ? http.status : '—') + '</div><div class="metric-label">狀態碼</div></div>'
+        + '<div class="metric"><div class="metric-value">' + (http.elapsed_ms != null ? http.elapsed_ms + 'ms' : '—') + '</div><div class="metric-label">回應</div></div>'
+        + '<div class="metric"><div class="metric-value">' + (tls.days_left != null ? tls.days_left + 'd' : '—') + '</div><div class="metric-label">憑證</div></div>'
+        + '<div class="metric"><div class="metric-value">' + (hdr.score != null ? hdr.score : '—') + '</div><div class="metric-label">標頭分數</div></div>'
+        + '</div>'
+        + '<div class="tech-tags">' + techHtml + '</div>'
+        + '<div class="asset-foot"><span class="scan-time">'
+        + (a.last_scan_at ? ('掃描於 ' + esc(String(a.last_scan_at).replace('T', ' ').slice(0, 19))) : '尚未掃描')
+        + '</span><span class="asset-actions">'
+        + '<button class="btn btn-sm btn-primary" onclick="scanAsset(\'' + esc(a.id) + '\')">重新檢測</button>'
+        + '<button class="btn btn-sm" onclick="openDetail(\'' + esc(a.id) + '\')">詳情</button>'
+        + '<button class="btn btn-sm" onclick="openAssetModal(\'' + esc(a.id) + '\')">編輯</button>'
+        + '<button class="btn btn-sm btn-danger" onclick="removeAsset(\'' + esc(a.id) + '\')">刪除</button>'
+        + '</span></div></div>';
+    }).join('');
+  }
+
+  function openAssetModal(id) {
+    editingId = id || null;
+    var a = id ? assets.filter(function (x) { return x.id === id; })[0] : null;
+    document.getElementById('assetModalTitle').textContent = a ? '編輯網站' : '新增網站';
+    document.getElementById('fName').value = a ? a.name : '';
+    document.getElementById('fUrl').value = a ? a.url : '';
+    document.getElementById('fNote').value = a ? (a.note || '') : '';
+    document.getElementById('assetFormError').textContent = '';
+    document.getElementById('assetModal').classList.add('open');
+    document.getElementById('fUrl').focus();
+  }
+
+  function closeAssetModal() {
+    document.getElementById('assetModal').classList.remove('open');
+  }
+
+  function submitAsset() {
+    var err = document.getElementById('assetFormError');
+    var payload = {
+      name: document.getElementById('fName').value.trim(),
+      url: document.getElementById('fUrl').value.trim(),
+      note: document.getElementById('fNote').value.trim()
+    };
+    if (!payload.url) { err.textContent = '請填寫網址'; return; }
+    var url = editingId ? '/api/assets/update' : '/api/assets/add';
+    if (editingId) payload.id = editingId;
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success === false || d.error) { err.textContent = d.error || '儲存失敗'; return; }
+      closeAssetModal();
+      loadAssets();
+      if (window.Toast) Toast.success(editingId ? '已更新資產' : '已新增資產');
+    }).catch(function (e) { err.textContent = '儲存失敗：' + e.message; });
+  }
+
+  function removeAsset(id) {
+    var a = assets.filter(function (x) { return x.id === id; })[0];
+    if (!confirm('確定刪除「' + (a ? a.name : id) + '」？掃描結果會一起刪除。')) return;
+    fetch('/api/assets/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: id })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success === false) { if (window.Toast) Toast.error(d.error || '刪除失敗'); return; }
+      loadAssets();
+      if (window.Toast) Toast.success('已刪除');
+    });
+  }
+
+  function scanAsset(id) {
+    fetch('/api/assets/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: id })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success === false) { if (window.Toast) Toast.error(d.error || d.message || '無法開始掃描'); return; }
+      if (window.Toast) Toast.success('已開始檢測（指紋、安全標頭、憑證）');
+      pollScan();
+    }).catch(function (e) { if (window.Toast) Toast.error('掃描失敗：' + e.message); });
+  }
+
+  function scanAll() {
+    if (!assets.length) { if (window.Toast) Toast.error('沒有可掃描的資產'); return; }
+    if (!confirm('依序掃描全部 ' + assets.length + ' 個網站？')) return;
+    var queue = assets.map(function (a) { return a.id; });
+    window._scanQueue = queue;
+    nextQueued();
+  }
+
+  function nextQueued() {
+    if (!window._scanQueue || !window._scanQueue.length) { if (window.Toast) Toast.success('全部掃描完成'); return; }
+    var id = window._scanQueue.shift();
+    fetch('/api/assets/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: id })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.success) { setTimeout(function () { nextQueued(); }, 1200); return; }
+      pollScan(function () { nextQueued(); });
+    }).catch(function () { setTimeout(function () { nextQueued(); }, 1500); });
+  }
+
+  function pollScan(onDone) {
+    if (scanTimer) return;
+    scanTimer = setInterval(function () {
+      fetch('/api/assets/scan/status', { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (st) {
+          var text = document.getElementById('scanHint');
+          if (st.running) {
+            if (text) text.textContent = '掃描中：' + (st.asset_name || '') + ' — ' + (st.phase || '');
+            return;
+          }
+          clearInterval(scanTimer);
+          scanTimer = null;
+          if (text) text.textContent = '';
+          loadAssets();
+          if (st.error) { if (window.Toast) Toast.error('掃描失敗：' + st.error); }
+          else if (window.Toast) Toast.success('掃描完成：' + (st.asset_name || ''));
+          if (onDone) onDone();
+        })
+        .catch(function () {
+          clearInterval(scanTimer);
+          scanTimer = null;
+        });
+    }, 1200);
+  }
+
+  function importSites() {
+    fetch('/api/assets/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var added = (d.added || []).length;
+        var skipped = (d.skipped || []).length;
+        if (window.Toast) Toast.success('匯入 ' + added + ' 筆，略過 ' + skipped + ' 筆');
+        loadAssets();
+      });
+  }
+
+  function openDetail(id, focus) {
+    document.getElementById('detailBody').innerHTML = '<div class="empty-box">載入中…</div>';
+    document.getElementById('detailModal').classList.add('open');
+    fetch('/api/assets/detail?id=' + encodeURIComponent(id), { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (a) {
+        if (a.error) { document.getElementById('detailBody').textContent = a.error; return; }
+        document.getElementById('detailTitle').textContent = a.name + ' — 資產詳情';
+        document.getElementById('detailBody').innerHTML = renderDetail(a);
+        var scroller = document.getElementById('detailModal').querySelector('.modal');
+        if (scroller) scroller.scrollTop = 0;
+        if (focus) focusDetailSection(focus);
+      })
+      .catch(function (e) { document.getElementById('detailBody').textContent = '載入失敗：' + e.message; });
+  }
+
+  function focusDetailSection(key) {
+    var el = document.getElementById('sec-' + key);
+    if (!el) return;
+    var scroller = document.getElementById('detailModal').querySelector('.modal');
+    if (scroller) {
+      var top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - 10;
+      scroller.scrollTop = Math.max(0, top);
+    }
+    el.classList.add('flash');
+    setTimeout(function () { el.classList.remove('flash'); }, 1400);
+  }
+
+  function closeDetail() {
+    document.getElementById('detailModal').classList.remove('open');
+  }
+
+  function renderDetail(a) {
+    var http = a.http || {};
+    var tls = a.tls || {};
+    var hdr = a.security_headers || {};
+    var fp = a.fingerprint || {};
+
+    var kv = []
+      .concat([['網址', '<a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.url) + '</a>']])
+      .concat([['最終網址', esc(http.final_url || '—')]])
+      .concat([['HTTP 狀態', (http.status != null ? http.status : '—') + (http.error ? '　<span class="no">' + esc(http.error) + '</span>' : '')]])
+      .concat([['回應時間', (http.elapsed_ms != null ? http.elapsed_ms + ' ms' : '—')]])
+      .concat([['Server', esc(http.server || '—')]])
+      .concat([['X-Powered-By', esc(http.powered_by || '—')]])
+      .concat([['TLS 憑證', (tls.days_left != null ? ('剩 ' + tls.days_left + ' 天' + (tls.days_left < 30 ? '　<span class="no">請盡快更新</span>' : '')) : '—') + (tls.cert_error ? '　<span class="no">憑證驗證失敗</span>' : '')]])
+      .concat([['掃描時間', esc(a.last_scan_at || '尚未掃描')]]);
+
+    var html = '<div class="detail-section" id="sec-basic"><h4>基本資訊</h4><div class="kv">'
+      + kv.map(function (row) { return '<div class="k">' + row[0] + '</div><div class="v">' + row[1] + '</div>'; }).join('')
+      + '</div>';
+    if ((a.leaks || []).length) {
+      html += '<div style="margin-top:8px;font-size:11.5px;color:var(--critical);">版本外露：'
+        + a.leaks.map(function (l) { return esc(l.header + ': ' + l.value); }).join('、') + '</div>';
+    }
+    html += '</div>';
+
+    var techs = fp.technologies || [];
+    html += '<div class="detail-section" id="sec-tech"><h4>技術指紋（' + techs.length + '）'
+      + (fp.analyzed_at ? '<span style="font-weight:400;color:var(--text-tertiary);">分析於 ' + esc(String(fp.analyzed_at).replace('T', ' ').slice(0, 19)) + '</span>' : '')
+      + '</h4>';
+    if (fp.error) html += '<div class="no">分析失敗：' + esc(fp.error) + '</div>';
+    if (techs.length) {
+      html += '<table class="mini"><thead><tr><th>技術</th><th>分類</th><th>版本</th><th>版本來源</th><th>需進一步分析</th></tr></thead><tbody>'
+        + techs.map(function (t) {
+          return '<tr><td>' + esc(t.name) + '</td><td>' + esc(t.category || '') + '</td><td>'
+            + (t.version ? esc(t.version) : '<span class="no">未知</span>') + '</td><td>' + esc(t.version_source || '—')
+            + '</td><td>' + (t.needs_analysis ? '<span class="no">是</span>' : '否') + '</td></tr>';
+        }).join('')
+        + '</tbody></table>';
+    } else {
+      html += '<div>尚未偵測到可辨識的技術。</div>';
+    }
+    html += '</div>';
+
+    html += '<div class="detail-section" id="sec-headers"><h4>安全回應標頭'
+      + (hdr.score != null ? '（分數 ' + hdr.score + ' / 100）' : '') + '</h4>';
+    if ((hdr.items || []).length) {
+      html += '<table class="mini"><thead><tr><th>項目</th><th>結果</th><th>值</th><th>建議</th></tr></thead><tbody>'
+        + hdr.items.map(function (i) {
+          return '<tr><td>' + esc(i.label) + '</td><td>' + (i.present ? '<span class="yes">✔ 已設定</span>' : '<span class="no">✘ 缺少</span>')
+            + (i.note ? '<div style="font-size:10.5px;color:var(--text-tertiary);">' + esc(i.note) + '</div>' : '')
+            + '</td><td style="font-family:monospace;font-size:11px;">' + esc(i.value || '—') + '</td><td style="font-size:11px;color:var(--text-tertiary);">' + esc(i.hint) + '</td></tr>';
+        }).join('')
+        + '</tbody></table>';
+    } else {
+      html += '<div>尚未分析（請先執行指紋檢測）。</div>';
+    }
+    var cookieIssues = a.cookies_issues || [];
+    if (cookieIssues.length) {
+      html += '<div style="margin-top:8px;font-size:11.5px;color:var(--medium);">Cookie 屬性不足：'
+        + cookieIssues.map(function (c) { return esc(c.name) + '（' + esc(c.problems.join('、')) + '）'; }).join('；') + '</div>';
+    }
+    html += '</div>';
+
+    var cveAlerts = a.cve_alerts || [];
+    html += '<div class="detail-section" id="sec-cve"><h4>CVE 命中（' + cveAlerts.length + '）'
+      + '<span style="font-weight:400;color:var(--text-tertiary);">技術指紋 × 近 14 天情資 CVE，已同步至事件管理</span></h4>';
+    if (cveAlerts.length) {
+      html += '<table class="mini"><thead><tr><th>CVE</th><th>技術</th><th>嚴重度</th><th>信心</th><th>偵測時間</th></tr></thead><tbody>'
+        + cveAlerts.map(function (c) {
+          return '<tr><td style="font-family:monospace;">' + esc(c.cve_id) + '</td>'
+            + '<td>' + esc((c.evidence || {}).technology || '—') + (c.evidence && c.evidence.version ? ' ' + esc(c.evidence.version) : '') + '</td>'
+            + '<td>' + esc(String(c.severity || '').toUpperCase()) + '</td>'
+            + '<td>' + esc(c.confidence || '—') + '</td>'
+            + '<td>' + esc(String(c.detected_at || '').replace('T', ' ').slice(0, 19)) + '</td></tr>';
+        }).join('')
+        + '</tbody></table>';
+    } else {
+      html += '<div>目前沒有命中。可按上方「CVE 比對」重新比對。</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  document.getElementById('assetModal').addEventListener('click', function (e) {
+    if (e.target === this) closeAssetModal();
+  });
+  document.getElementById('detailModal').addEventListener('click', function (e) {
+    if (e.target === this) closeDetail();
+  });
+
+  loadAssets();
+</script>
+</body>
+</html>
