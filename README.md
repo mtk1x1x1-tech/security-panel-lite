@@ -5,7 +5,8 @@
 > 關聯分析、全域搜尋、設定面板、登入頁都**不在這一版**。
 >
 > 資產檢測**只處理網址（HTTP／HTTPS）**：技術指紋、安全標頭、Cookie、TLS 憑證；
-> 不做主機／埠掃描，也不做漏洞利用。新增網站並掃描一次後，之後符合的 CVE 會自動開告警。
+> 不做主機／埠掃描，也不做漏洞利用。自動指紋看不到的技術（後端框架、資料庫、設備）
+> 可以**手動填入名稱與版本**，和自動結果一起納入 CVE 比對；之後符合的 CVE 會自動開告警。
 
 ## 📸 畫面
 
@@ -40,7 +41,7 @@
 |------|------|----------|------|
 | **情資監控** | `/` `/daily` `/api/today` | `security_monitor.py` | CISA / 台灣 / 國際 RSS 聚合、日報、週報、月報 |
 | **服務監控** | `/service` `/api/sites` `/api/status` | `service_monitor.py` | HTTP/S 存活檢測、回應時間、Uptime 歷史、SSL 到期、技術指紋 |
-| **資產檢測** | `/assets` `/api/assets*` | `web_assets.py` `fingerprint.py` `asset_cve.py` | 網站指紋、安全標頭檢查、Cookie 屬性、TLS 憑證、CVE 命中比對（全手動） |
+| **資產檢測** | `/assets` `/api/assets*` | `web_assets.py` `fingerprint.py` `asset_cve.py` | 網站指紋（可手動補技術）、安全標頭、Cookie、TLS、CVE 自動比對與開案 |
 | **趨勢分析** | `/trend` `/api/trend` `/api/weekly` `/api/monthly` | `security_monitor.py` | 週報/月報、關鍵字趨勢、AI 深度分析、Chart.js 圖表 |
 | **證券重訊** | `/twse` `/api/twse/announcements` | `twse.py` | 證交所重大訊息輪詢與列表（背景每小時更新） |
 | **事件管理** | `/incidents` `/api/incidents` | `incidents.py` | 告警聚合開案、狀態機、延後/結案、LLM 審核、Timeline 留痕 |
