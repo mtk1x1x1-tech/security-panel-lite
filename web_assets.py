@@ -35,6 +35,9 @@ from utils import atomic_write_json, get_ssl_expiry, is_public_http_url, ssrf_sa
 _logger = logging.getLogger("web_assets")
 
 MAX_ASSETS = 200
+MAX_MANUAL_TECHS = 30      # 每個資產可手動填入的技術數上限
+MAX_TECH_NAME = 60
+MAX_TECH_VERSION = 40
 PROBE_TIMEOUT = 15
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -148,6 +151,35 @@ def _ensure_public_url(url):
         raise ValueError("網址解析到私有／保留位址，已阻擋（SSRF 防護）")
 
 
+def _clean_manual_techs(items):
+    """正規化「手動填入技術」清單：名稱必填、版本選填、同名去重
+
+    手動清單獨立存放在 `manual_techs`，不寫進 `fingerprint`，
+    這樣重新掃描（只回寫掃描欄位）不會把手動填的資料蓋掉。
+    """
+    if items in (None, ""):
+        return []
+    if not isinstance(items, list):
+        raise ValueError("手動技術清單格式不正確")
+    cleaned = []
+    seen = set()
+    for raw in items[:MAX_MANUAL_TECHS]:
+        if isinstance(raw, str):
+            raw = {"name": raw}
+        if not isinstance(raw, dict):
+            continue
+        name = str(raw.get("name") or "").strip()
+        version = str(raw.get("version") or "").strip()
+        if not name:
+            raise ValueError("手動技術名稱不可空白")
+        key = name.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        cleaned.append({"name": name[:MAX_TECH_NAME], "version": version[:MAX_TECH_VERSION]})
+    return cleaned
+
+
 def add_asset(data):
     name = str(data.get("name") or "").strip()
     url = _validate_url(data.get("url"))
@@ -164,6 +196,7 @@ def add_asset(data):
             "name": name[:80],
             "url": url,
             "note": str(data.get("note") or "").strip()[:300],
+            "manual_techs": _clean_manual_techs(data.get("manual_techs")),
             "created_at": _now_iso(),
             "updated_at": _now_iso(),
             "last_scan_at": "",
@@ -199,6 +232,8 @@ def update_asset(asset_id, data):
                 asset["url"] = url
             if "note" in data:
                 asset["note"] = str(data.get("note") or "").strip()[:300]
+            if "manual_techs" in data:
+                asset["manual_techs"] = _clean_manual_techs(data.get("manual_techs"))
             asset["updated_at"] = _now_iso()
             _save_all(assets)
             return asset

@@ -150,7 +150,7 @@ def _tech_tokens(name):
     """把指紋技術名稱轉成候選 CPE token（正規化）"""
     key = _norm(name)
     tokens = {key} if key else set()
-    tokens |= TECH_ALIASES.get(key, set())
+    tokens |= {_norm(t) for t in TECH_ALIASES.get(key, set())}
     # 多字名稱再拆單字（例：Apache HTTP Server → apache / httpserver）
     words = [_norm(w) for w in re.split(r"[\s/()]+", str(name or "")) if _norm(w)]
     if len(words) > 1:
@@ -242,20 +242,33 @@ def _nvd_entry(cve, budget):
 
 
 def _asset_rows(assets):
+    """把資產的技術攤平成比對用列（掃描指紋＋手動填入，同名以有版本者優先）"""
     rows = []
     for asset in assets:
-        for tech in (asset.get("fingerprint") or {}).get("technologies") or []:
+        candidates = [(tech, "fingerprint") for tech in (asset.get("fingerprint") or {}).get("technologies") or []]
+        candidates += [(tech, "manual") for tech in asset.get("manual_techs") or []]
+        index = {}
+        for tech, source in candidates:
             name = str(tech.get("name") or "").strip()
             if not name:
                 continue
-            rows.append(
-                {
-                    "asset": asset,
-                    "tech": name,
-                    "version": str(tech.get("version") or "").strip(),
-                    "tokens": _tech_tokens(name),
-                }
-            )
+            key = _norm(name)
+            version = str(tech.get("version") or "").strip()
+            prev = index.get(key)
+            if prev is not None:
+                # 手動填的版本比指紋推測可靠，同名時優先採用
+                if not prev["version"] and version:
+                    prev.update(version=version, source=source)
+                continue
+            row = {
+                "asset": asset,
+                "tech": name,
+                "version": version,
+                "tokens": _tech_tokens(name),
+                "source": source,
+            }
+            index[key] = row
+            rows.append(row)
     return rows
 
 
@@ -281,11 +294,17 @@ def _match_cve(entry, rows):
             product_versions.setdefault(key, []).append(version)
             product_display.setdefault(key, product)
 
+    seen = set()
     for key, versions in product_versions.items():
         for row in by_token.get(key) or []:
             include, confidence, note = _version_verdict(row["version"], versions)
             if include:
-                hits.append((row, product_display.get(key, key), confidence, note))
+                product = product_display.get(key, key)
+                signature = (id(row), product)
+                if signature in seen:
+                    continue
+                seen.add(signature)
+                hits.append((row, product, confidence, note))
     return hits
 
 
@@ -361,6 +380,7 @@ def _build_alert(row, cve, product, confidence, note, entry, intel):
         "evidence": {
             "technology": row["tech"],
             "version": row["version"],
+            "tech_source": row.get("source", "fingerprint"),
             "cpe_product": product,
             "intel_title": (intel or {}).get("title", ""),
             "intel_url": (intel or {}).get("url", ""),

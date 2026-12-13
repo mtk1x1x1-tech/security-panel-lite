@@ -70,6 +70,8 @@
     .tech-tags { display: flex; gap: 6px; flex-wrap: wrap; }
     .tech-tag { background: var(--bg-elevated); border: 1px solid var(--border-subtle); padding: 2px 8px; border-radius: 4px; font-size: 11px; color: var(--text-secondary); }
     .tech-tag b { color: var(--text-primary); font-weight: 600; }
+  .tech-tag.manual { border-color: var(--accent); border-style: dashed; }
+  .tech-tag.manual b { color: var(--accent); }
 
     .asset-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--border-subtle); padding-top: 10px; }
     .scan-time { font-size: 11px; color: var(--text-tertiary); }
@@ -166,17 +168,68 @@
   <div class="modal">
     <h3 id="assetModalTitle">新增網站</h3>
     <div class="form-row">
-      <label>名稱（例：公司官網）</label>
+      <label for="fName">名稱（例：公司官網）</label>
       <input type="text" id="fName" maxlength="80" placeholder="留空則自動使用網域名稱">
     </div>
     <div class="form-row">
-      <label>網址</label>
+      <label for="fUrl">網址</label>
       <input type="text" id="fUrl" placeholder="https://www.example.com">
     </div>
     <div class="form-row">
-      <label>備註（選填）</label>
+      <label for="fNote">備註（選填）</label>
       <textarea id="fNote" rows="2" maxlength="300" placeholder="例：對外官方網站、客戶登入入口"></textarea>
     </div>
+    <div class="form-row">
+      <label for="fTechName">手動填入技術（選填，用於 CVE 比對）</label>
+      <div id="manualTechList" style="display:flex;flex-direction:column;gap:4px;margin-bottom:6px;"></div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <input type="text" id="fTechName" list="techSuggestions" maxlength="60" placeholder="例：Apache HTTP Server、WordPress" style="flex:1;min-width:150px;">
+        <input type="text" id="fTechVersion" maxlength="40" aria-label="技術版本" placeholder="版本（例 2.4.49）" style="width:140px;">
+        <button type="button" class="btn btn-sm" onclick="addManualTech()">加入</button>
+      </div>
+      <div class="form-hint">掃描抓不到的技術（後端框架、資料庫、設備）可自行補上；名稱請用官方產品名，版本填了比對信心才會高。</div>
+    </div>
+    <datalist id="techSuggestions">
+      <option value="Apache HTTP Server"></option>
+      <option value="nginx"></option>
+      <option value="Microsoft IIS"></option>
+      <option value="Apache Tomcat"></option>
+      <option value="Microsoft Exchange"></option>
+      <option value="WordPress"></option>
+      <option value="Drupal"></option>
+      <option value="Joomla"></option>
+      <option value="Laravel"></option>
+      <option value="Spring Framework"></option>
+      <option value="PHP"></option>
+      <option value="jQuery"></option>
+      <option value="Bootstrap"></option>
+      <option value="OpenSSL"></option>
+      <option value="Redis"></option>
+      <option value="MySQL"></option>
+      <option value="MariaDB"></option>
+      <option value="PostgreSQL"></option>
+      <option value="Microsoft SQL Server"></option>
+      <option value="Elasticsearch"></option>
+      <option value="Kibana"></option>
+      <option value="Grafana"></option>
+      <option value="Jenkins"></option>
+      <option value="GitLab"></option>
+      <option value="F5 BIG-IP"></option>
+      <option value="Fortinet FortiOS"></option>
+      <option value="Citrix NetScaler"></option>
+      <option value="Palo Alto PAN-OS"></option>
+      <option value="VMware vCenter"></option>
+      <option value="SonicWall"></option>
+      <option value="Ivanti Connect Secure"></option>
+      <option value="Next.js"></option>
+      <option value="Node.js"></option>
+      <option value="Express"></option>
+      <option value="React"></option>
+      <option value="Vue.js"></option>
+      <option value="Angular"></option>
+      <option value="Magento"></option>
+      <option value="phpMyAdmin"></option>
+    </datalist>
     <div class="form-error" id="assetFormError"></div>
     <div class="modal-footer">
       <button class="btn" onclick="closeAssetModal()">取消</button>
@@ -204,6 +257,8 @@
   var cveByAsset = {};
   var filterMode = null;
   var editingId = null;
+  var manualTechs = [];
+  var manualTechsDirty = false;
 
   function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -327,9 +382,13 @@
       var http = a.http || {};
       var tls = a.tls || {};
       var hdr = a.security_headers || {};
-      var techs = ((a.fingerprint || {}).technologies) || [];
+      var techs = (a.manual_techs || []).map(function (t) {
+        return { name: t.name, version: t.version, manual: true };
+      }).concat(((a.fingerprint || {}).technologies) || []);
       var techHtml = techs.slice(0, 8).map(function (t) {
-        return '<span class="tech-tag"><b>' + esc(t.name) + '</b>' + (t.version ? ' ' + esc(t.version) : '') + '</span>';
+        return '<span class="tech-tag' + (t.manual ? ' manual' : '') + '"'
+          + (t.manual ? ' title="手動填入"' : '') + '><b>' + esc(t.name) + '</b>'
+          + (t.version ? ' ' + esc(t.version) : '') + '</span>';
       }).join('') || '<span class="tech-tag">尚未分析</span>';
       if (techs.length > 8) techHtml += '<span class="tech-tag">+' + (techs.length - 8) + '</span>';
       var cve = cveByAsset[a.id] || {};
@@ -362,6 +421,47 @@
     }).join('');
   }
 
+  function renderManualTechs() {
+    var box = document.getElementById('manualTechList');
+    if (!manualTechs.length) {
+      box.innerHTML = '<div style="font-size:11.5px;color:var(--text-tertiary);">目前沒有手動技術；掃描結果會自動帶入偵測到的項目。</div>';
+      return;
+    }
+    box.innerHTML = manualTechs.map(function (t, i) {
+      return '<div style="display:flex;align-items:center;gap:8px;background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:4px;padding:3px 8px;">'
+        + '<span style="flex:1;font-size:12px;"><b>' + esc(t.name) + '</b>'
+        + (t.version ? ' <span style="color:var(--text-tertiary);">' + esc(t.version) + '</span>'
+                     : ' <span style="color:var(--medium);font-size:11px;">未填版本</span>')
+        + '</span>'
+        + '<button type="button" class="btn btn-sm btn-danger" onclick="removeManualTech(' + i + ')">移除</button></div>';
+    }).join('');
+  }
+
+  function addManualTech() {
+    var nameEl = document.getElementById('fTechName');
+    var verEl = document.getElementById('fTechVersion');
+    var name = nameEl.value.trim();
+    var version = verEl.value.trim();
+    if (!name) { nameEl.focus(); return; }
+    if (manualTechs.length >= 30) { if (window.Toast) Toast.error('手動技術最多 30 筆'); return; }
+    if (manualTechs.some(function (t) { return t.name.toLowerCase() === name.toLowerCase(); })) {
+      if (window.Toast) Toast.error('「' + name + '」已在清單中');
+      return;
+    }
+    manualTechs.push({ name: name.slice(0, 60), version: version.slice(0, 40) });
+    manualTechsDirty = true;
+    nameEl.value = '';
+    verEl.value = '';
+    renderManualTechs();
+    nameEl.focus();
+  }
+
+  function removeManualTech(i) {
+    manualTechs.splice(i, 1);
+    manualTechsDirty = true;
+    renderManualTechs();
+  }
+
   function openAssetModal(id) {
     editingId = id || null;
     var a = id ? assets.filter(function (x) { return x.id === id; })[0] : null;
@@ -369,6 +469,13 @@
     document.getElementById('fName').value = a ? a.name : '';
     document.getElementById('fUrl').value = a ? a.url : '';
     document.getElementById('fNote').value = a ? (a.note || '') : '';
+    manualTechs = a ? (a.manual_techs || []).map(function (t) {
+      return { name: String(t.name || ''), version: String(t.version || '') };
+    }) : [];
+    manualTechsDirty = false;
+    document.getElementById('fTechName').value = '';
+    document.getElementById('fTechVersion').value = '';
+    renderManualTechs();
     document.getElementById('assetFormError').textContent = '';
     document.getElementById('assetModal').classList.add('open');
     document.getElementById('fUrl').focus();
@@ -383,7 +490,8 @@
     var payload = {
       name: document.getElementById('fName').value.trim(),
       url: document.getElementById('fUrl').value.trim(),
-      note: document.getElementById('fNote').value.trim()
+      note: document.getElementById('fNote').value.trim(),
+      manual_techs: manualTechs
     };
     if (!payload.url) { err.textContent = '請填寫網址'; return; }
     var url = editingId ? '/api/assets/update' : '/api/assets/add';
@@ -394,9 +502,12 @@
       body: JSON.stringify(payload)
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (d.success === false || d.error) { err.textContent = d.error || '儲存失敗'; return; }
+      var rerunMatch = manualTechsDirty && manualTechs.length > 0;
+      manualTechsDirty = false;
       closeAssetModal();
       loadAssets();
       if (window.Toast) Toast.success(editingId ? '已更新資產' : '已新增資產');
+      if (rerunMatch) runMatch();
     }).catch(function (e) { err.textContent = '儲存失敗：' + e.message; });
   }
 
@@ -541,21 +652,33 @@
     }
     html += '</div>';
 
-    var techs = fp.technologies || [];
+    var scanTechs = fp.technologies || [];
+    var manualRows = (a.manual_techs || []).map(function (t) {
+      return {
+        name: t.name,
+        category: '手動填入',
+        version: t.version,
+        version_source: '手動填入',
+        needs_analysis: false,
+        manual: true
+      };
+    });
+    var techs = manualRows.concat(scanTechs);
     html += '<div class="detail-section" id="sec-tech"><h4>技術指紋（' + techs.length + '）'
+      + (manualRows.length ? '<span style="font-weight:400;color:var(--text-tertiary);">含手動 ' + manualRows.length + ' 筆</span>' : '')
       + (fp.analyzed_at ? '<span style="font-weight:400;color:var(--text-tertiary);">分析於 ' + esc(String(fp.analyzed_at).replace('T', ' ').slice(0, 19)) + '</span>' : '')
       + '</h4>';
     if (fp.error) html += '<div class="no">分析失敗：' + esc(fp.error) + '</div>';
     if (techs.length) {
       html += '<table class="mini"><thead><tr><th>技術</th><th>分類</th><th>版本</th><th>版本來源</th><th>需進一步分析</th></tr></thead><tbody>'
         + techs.map(function (t) {
-          return '<tr><td>' + esc(t.name) + '</td><td>' + esc(t.category || '') + '</td><td>'
+          return '<tr><td>' + esc(t.name) + (t.manual ? ' <span class="tech-tag manual" style="font-size:10px;">手動</span>' : '') + '</td><td>' + esc(t.category || '') + '</td><td>'
             + (t.version ? esc(t.version) : '<span class="no">未知</span>') + '</td><td>' + esc(t.version_source || '—')
             + '</td><td>' + (t.needs_analysis ? '<span class="no">是</span>' : '否') + '</td></tr>';
         }).join('')
         + '</tbody></table>';
     } else {
-      html += '<div>尚未偵測到可辨識的技術。</div>';
+      html += '<div>尚未偵測到可辨識的技術，可在「編輯」手動填入。</div>';
     }
     html += '</div>';
 
